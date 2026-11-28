@@ -3,11 +3,13 @@ import type { Book } from "../types/book";
 
 type Props = {
   book: Book;
+  action: "archive" | "delete";
   onClose: () => void;
   onConfirm: () => Promise<string | undefined>;
 };
 
-export function ConfirmBookDeletion({ book, onClose, onConfirm }: Props) {
+export function ConfirmBookRemoval({ book, action, onClose, onConfirm }: Props) {
+  const archiving = action === "archive";
   const titleId = useId();
   const warningId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -39,7 +41,7 @@ export function ConfirmBookDeletion({ book, onClose, onConfirm }: Props) {
       if (failure) setError(failure);
       else onClose();
     } catch {
-      setError("Could not delete the book.");
+      setError(`Could not ${action} the book.`);
     } finally {
       submitting.current = false;
       setIsSubmitting(false);
@@ -57,18 +59,20 @@ export function ConfirmBookDeletion({ book, onClose, onConfirm }: Props) {
         cancel();
       }}
     >
-      <h2 id={titleId} className="font-display text-2xl">Delete “{book.title}”?</h2>
+      <h2 id={titleId} className="font-display text-2xl">{archiving ? "Archive" : "Delete"} “{book.title}”?</h2>
       <p id={warningId} className="mt-3 text-ink/70">
-        The book (ISBN {book.isbn}) will be permanently removed from the catalog. This cannot be undone.
+        The book (ISBN {book.isbn}) {archiving
+          ? "will be hidden from the public catalog but kept in the library."
+          : "will be permanently removed from the library. This cannot be undone."}
       </p>
-      {isSubmitting && <p className="mt-3" role="status">Deleting…</p>}
+      {isSubmitting && <p className="mt-3" role="status">{archiving ? "Archiving…" : "Deleting…"}</p>}
       {error && <p className="mt-3" role="alert">{error}</p>}
       <div className="mt-6 flex flex-wrap justify-end gap-3">
         <button ref={cancelRef} className="btn-secondary" disabled={isSubmitting} onClick={cancel} type="button">
           Cancel
         </button>
         <button className="btn-quiet btn-danger" disabled={isSubmitting} onClick={confirm} type="button">
-          Delete permanently
+          {archiving ? "Archive book" : "Delete permanently"}
         </button>
       </div>
     </dialog>

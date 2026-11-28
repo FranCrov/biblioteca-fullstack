@@ -7,13 +7,16 @@ const api = vi.hoisted(() => ({
   getBooks: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
+  archive: vi.fn(),
   remove: vi.fn(),
 }));
 
 vi.mock("../store/api", () => ({
   useGetBooksQuery: () => api.getBooks(),
+  useGetAdminBooksQuery: () => api.getBooks(),
   useCreateBookMutation: () => [api.create],
   useUpdateBookMutation: () => [api.update],
+  useArchiveBookMutation: () => [api.archive],
   useDeleteBookMutation: () => [api.remove],
 }));
 
@@ -25,10 +28,13 @@ const book = {
   publishedYear: 2020,
   isbn: "1234567890",
   available: true,
+  archivedAt: null as string | null,
   addedAt: "2026-01-01",
   createdAt: "2026-01-01",
   updatedAt: "2026-01-01",
 };
+
+const archivedBook = { ...book, archivedAt: "2026-11-27T00:00:00.000Z" };
 
 afterEach(() => {
   cleanup();
@@ -44,6 +50,7 @@ function open(books: typeof book[] = []) {
   });
   api.create.mockResolvedValue({ data: book });
   api.update.mockResolvedValue({ data: book });
+  api.archive.mockResolvedValue({ data: archivedBook });
   api.remove.mockResolvedValue({ data: undefined });
   const router = createMemoryRouter([{ path: "/admin", element: <Admin /> }], {
     initialEntries: ["/admin"],
@@ -111,7 +118,7 @@ function openDeleteDialog() {
 }
 
 test.each(["Cancel", "Escape"])("dismisses deletion with %s without sending a request", (action) => {
-  open([book]);
+  open([archivedBook]);
   const dialog = openDeleteDialog();
   const cancel = within(dialog).getByRole("button", { name: "Cancel" });
   expect(document.activeElement).toBe(cancel);
@@ -130,7 +137,9 @@ test.each(["Cancel", "Escape"])("dismisses deletion with %s without sending a re
 });
 
 test("confirms one permanent deletion and closes on success", async () => {
-  open([book]);
+  open([archivedBook]);
+  expect(screen.getByText("Archived")).toBeDefined();
+  expect(screen.queryByRole("button", { name: `Archive ${book.title}` })).toBeNull();
   let complete!: () => void;
   api.remove.mockReturnValue(new Promise((resolve) => {
     complete = () => resolve({ data: undefined });
@@ -150,7 +159,7 @@ test("confirms one permanent deletion and closes on success", async () => {
 });
 
 test("keeps a failed deletion open and allows a retry", async () => {
-  open([book]);
+  open([archivedBook]);
   api.remove.mockResolvedValueOnce({ error: { status: 500, message: "Deletion failed." } });
   const dialog = openDeleteDialog();
   const confirm = within(dialog).getByRole("button", { name: "Delete permanently" });
@@ -165,8 +174,8 @@ test("keeps a failed deletion open and allows a retry", async () => {
 
 // S3: duplicate display titles must not collapse record identity.
 test("confirms only the second record when two books have the same title", async () => {
-  const other = { ...book, id: "book-2", author: "Other Writer", isbn: "9876543210" };
-  open([book, other]);
+  const other = { ...archivedBook, id: "book-2", author: "Other Writer", isbn: "9876543210" };
+  open([archivedBook, other]);
   const row = screen.getByRole("row", { name: /Other Writer/ });
   fireEvent.click(within(row).getByRole("button", { name: `Delete ${book.title}` }));
   const dialog = screen.getByRole("dialog", { name: `Delete “${book.title}”?` });
@@ -180,4 +189,20 @@ test("confirms only the second record when two books have the same title", async
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByRole("row", { name: /Other Writer/ })).toBe(row);
   expect(api.remove).toHaveBeenCalledExactlyOnceWith(other.id);
+});
+
+test("an active book can only be archived, and only after confirmation", async () => {
+  open([book]);
+  expect(screen.queryByRole("button", { name: `Delete ${book.title}` })).toBeNull();
+  const archive = screen.getByRole("button", { name: `Archive ${book.title}` });
+  fireEvent.click(archive);
+  const dialog = screen.getByRole("dialog", { name: `Archive “${book.title}”?` });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(api.archive).not.toHaveBeenCalled();
+
+  fireEvent.click(archive);
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Archive book" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(api.archive).toHaveBeenCalledExactlyOnceWith(book.id);
+  expect(api.remove).not.toHaveBeenCalled();
 });

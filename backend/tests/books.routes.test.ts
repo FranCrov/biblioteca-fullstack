@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/services/books.service.js", () => ({
   listBooks: vi.fn(), getBookById: vi.fn(), createBook: vi.fn(),
-  updateBook: vi.fn(), deleteBook: vi.fn(),
+  updateBook: vi.fn(), archiveBook: vi.fn(), deleteBook: vi.fn(),
 }));
 vi.mock("../src/lib/auth.js", () => ({
   getAuth: () => ({ api: { getSession: async ({ headers }: { headers: Headers }) => {
@@ -17,6 +17,7 @@ import * as books from "../src/services/books.service.js";
 import { ApiError } from "../src/lib/api-error.js";
 import { booksRouter } from "../src/routes/books.routes.js";
 import { errorMiddleware } from "../src/middlewares/error.middleware.js";
+import { Book } from "../src/models/Book.js";
 
 const app = express();
 app.use(express.json());
@@ -38,6 +39,13 @@ describe("books HTTP API", () => {
     expect(books.listBooks).toHaveBeenCalledWith(expect.objectContaining({ search: "a+b(c)" }));
     expect((await request(app).get("/api/v1/books?page=0")).status).toBe(400);
   });
+  it("preserves the public response shape for a legacy book", async () => {
+    const id = "000000000000000000000001";
+    vi.mocked(books.getBookById).mockResolvedValue(Book.hydrate({ _id: id, ...book }));
+    const response = await request(app).get(`/api/v1/books/${id}`);
+    expect(response.status).toBe(200);
+    expect(response.body).not.toHaveProperty("archivedAt");
+  });
   it("requires an admin for writes", async () => {
     expect((await request(app).post("/api/v1/books").send(book)).status).toBe(401);
     expect((await request(app).post("/api/v1/books").set("x-test-role", "user").send(book)).status).toBe(403);
@@ -45,6 +53,32 @@ describe("books HTTP API", () => {
     const response = await request(app).post("/api/v1/books").set("x-test-role", "admin").send(book);
     expect(response.status).toBe(201);
     expect(response.body).toMatchObject({ id: "1", title: "Book" });
+  });
+  it("allows only admins to list archived books or invoke archive and deletion", async () => {
+    const path = "/api/v1/books";
+    expect((await request(app).get(`${path}?archived=true`)).status).toBe(400);
+    for (const action of [
+      () => request(app).get(`${path}/admin`),
+      () => request(app).patch(`${path}/1/archive`),
+      () => request(app).delete(`${path}/1`),
+    ]) {
+      expect((await action()).status).toBe(401);
+      expect((await action().set("x-test-role", "user")).status).toBe(403);
+    }
+    expect(books.listBooks).not.toHaveBeenCalled();
+    expect(books.archiveBook).not.toHaveBeenCalled();
+    expect(books.deleteBook).not.toHaveBeenCalled();
+    vi.mocked(books.listBooks).mockResolvedValue({ data: [], meta: { total: 0, page: 1, limit: 10, totalPages: 0 } });
+    expect((await request(app).get(`${path}/admin`).set("x-test-role", "admin")).status).toBe(200);
+    expect(books.listBooks).toHaveBeenCalledWith(expect.objectContaining({ page: 1 }), "all");
+    const archived = { id: "1", ...book, archivedAt: "2026-11-27T00:00:00.000Z" };
+    vi.mocked(books.archiveBook).mockResolvedValue(archived as never);
+    const response = await request(app).patch(`${path}/1/archive`).set("x-test-role", "admin");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(archived);
+    expect(books.archiveBook).toHaveBeenCalledExactlyOnceWith("1");
+    vi.mocked(books.deleteBook).mockRejectedValueOnce(new ApiError(409, "Archive the book before deleting it"));
+    expect((await request(app).delete(`${path}/1`).set("x-test-role", "admin")).status).toBe(409);
   });
   it("handles missing books, invalid input, updates and deletion", async () => {
     vi.mocked(books.getBookById).mockRejectedValue(new ApiError(404, "Book not found"));

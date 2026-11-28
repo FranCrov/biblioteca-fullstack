@@ -6,7 +6,9 @@ import { createBookSchema, listBooksQuerySchema, updateBookSchema } from "../sch
 
 export const booksRouter = Router();
 booksRouter.get("/", validateQuery(listBooksQuerySchema), controller.list);
+booksRouter.get("/admin", authMiddleware, requireRole("admin"), validateQuery(listBooksQuerySchema), controller.listAdmin);
 booksRouter.get("/:id", controller.get);
 booksRouter.post("/", authMiddleware, requireRole("admin"), validateBody(createBookSchema), controller.create);
 booksRouter.put("/:id", authMiddleware, requireRole("admin"), validateBody(updateBookSchema), controller.update);
+booksRouter.patch("/:id/archive", authMiddleware, requireRole("admin"), controller.archive);
 booksRouter.delete("/:id", authMiddleware, requireRole("admin"), controller.remove);

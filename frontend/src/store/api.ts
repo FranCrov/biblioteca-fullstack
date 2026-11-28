@@ -50,6 +50,10 @@ export const booksApi = libraryApi.injectEndpoints({
       query: (params) => ({ url: "/books", params }),
       providesTags: ["Books"],
     }),
+    getAdminBooks: build.query<BookList, BookFilters>({
+      query: (params) => ({ url: "/books/admin", params }),
+      providesTags: ["Books"],
+    }),
     getBookById: build.query<Book, string>({
       query: (id) => ({ url: `/books/${encodeURIComponent(id)}` }),
       providesTags: ["Books"],
@@ -66,6 +70,10 @@ export const booksApi = libraryApi.injectEndpoints({
       }),
       invalidatesTags: (_result, error) => (error ? [] : ["Books"]),
     }),
+    archiveBook: build.mutation<Book, string>({
+      query: (id) => ({ url: `/books/${encodeURIComponent(id)}/archive`, method: "PATCH" }),
+      invalidatesTags: (_result, error) => (error ? [] : ["Books"]),
+    }),
     deleteBook: build.mutation<void, string>({
       query: (id) => ({
         url: `/books/${encodeURIComponent(id)}`,
@@ -78,8 +86,10 @@ export const booksApi = libraryApi.injectEndpoints({
 
 export const {
   useGetBooksQuery,
+  useGetAdminBooksQuery,
   useGetBookByIdQuery,
   useCreateBookMutation,
   useUpdateBookMutation,
+  useArchiveBookMutation,
   useDeleteBookMutation,
 } = booksApi;

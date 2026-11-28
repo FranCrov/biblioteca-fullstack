@@ -7,6 +7,7 @@ export interface BookDocument extends Document {
   publishedYear: number;
   isbn: string;
   available: boolean;
+  archivedAt: Date | null;
   addedAt: Date;
 }
 
@@ -46,6 +47,7 @@ const bookSchema = new Schema<BookDocument>(
       unique: true,
     },
     available: { type: Boolean, default: true, required: true },
+    archivedAt: { type: Date, default: null },
     addedAt: { type: Date, default: Date.now, required: true },
   },
   {
@@ -54,6 +56,7 @@ const bookSchema = new Schema<BookDocument>(
       transform: (_document, result) => {
         const serialized = result as Record<string, unknown>;
         serialized.id = String(serialized._id);
+        if (serialized.archivedAt === null) delete serialized.archivedAt;
         delete serialized._id;
         delete serialized.__v;
         return serialized;

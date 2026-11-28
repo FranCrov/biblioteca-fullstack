@@ -26,8 +26,10 @@ function translateDuplicateError(error: unknown): never {
 
 export async function listBooks(
   query: ListBooksQuery,
+  visibility: "active" | "all" = "active",
 ): Promise<PaginatedResult<BookDocument>> {
-  const filter: Record<string, unknown> = {};
+  // Mongo also handles existing books that do not yet have an archive field.
+  const filter: Record<string, unknown> = visibility === "active" ? { archivedAt: null } : {};
 
   if (query.available !== undefined) filter.available = query.available;
   if (query.genre) filter.genre = query.genre;
@@ -58,7 +60,7 @@ export async function listBooks(
 
 export async function getBookById(id: string): Promise<BookDocument> {
   validateId(id);
-  const book = await Book.findById(id);
+  const book = await Book.findOne({ _id: id, archivedAt: null });
   if (!book) throw new ApiError(404, "Book not found");
   return book;
 }
@@ -90,8 +92,21 @@ export async function updateBook(
   }
 }
 
+export async function archiveBook(id: string): Promise<BookDocument> {
+  validateId(id);
+  const book = await Book.findOneAndUpdate(
+    { _id: id, archivedAt: null },
+    { $set: { archivedAt: new Date() } },
+    { new: true },
+  ) ?? await Book.findById(id);
+  if (!book) throw new ApiError(404, "Book not found");
+  return book;
+}
+
 export async function deleteBook(id: string): Promise<void> {
   validateId(id);
-  const book = await Book.findByIdAndDelete(id);
-  if (!book) throw new ApiError(404, "Book not found");
+  const deleted = await Book.findOneAndDelete({ _id: id, archivedAt: { $type: "date" } });
+  if (deleted) return;
+  if (!await Book.findById(id)) throw new ApiError(404, "Book not found");
+  throw new ApiError(409, "Archive the book before deleting it");
 }

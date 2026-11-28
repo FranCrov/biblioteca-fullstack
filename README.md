@@ -1,6 +1,6 @@
 # Biblioteca
 
-Biblioteca is a searchable book catalog with a React, Vite, and TypeScript frontend and an Express, TypeScript, and MongoDB backend. Visitors can browse and open book details. Better Auth handles email/password and GitHub sign-in; only administrators can add, edit, or delete books.
+Biblioteca is a searchable book catalog with a React, Vite, and TypeScript frontend and an Express, TypeScript, and MongoDB backend. Visitors can browse active books and open their details. Better Auth handles sign-in; administrators can add, edit, and archive books. A book must be archived before it can be permanently deleted.
 
 The `Book` entity stores a title, author, genre, and ISBN (strings), publication year (number), availability (boolean), and date added (date).
 
@@ -62,14 +62,16 @@ Never commit `backend/.env`, database credentials, signing secrets, or OAuth sec
 
 | Method | Path | Required role | Result |
 | --- | --- | --- | --- |
-| `GET` | `/api/v1/books` | Public | `200`: paginated catalog with search and filters |
-| `GET` | `/api/v1/books/:id` | Public | `200`: book details |
+| `GET` | `/api/v1/books` | Public | `200`: paginated catalog of active books |
+| `GET` | `/api/v1/books/admin` | `admin` | `200`: paginated list of active and archived books |
+| `GET` | `/api/v1/books/:id` | Public | `200`: active book details; `404` if archived or missing |
 | `POST` | `/api/v1/books` | `admin` | `201`: created book |
 | `PUT` | `/api/v1/books/:id` | `admin` | `200`: updated book |
-| `DELETE` | `/api/v1/books/:id` | `admin` | `204`: deleted book |
+| `PATCH` | `/api/v1/books/:id/archive` | `admin` | `200`: archived book; repeated requests preserve `archivedAt` |
+| `DELETE` | `/api/v1/books/:id` | `admin` | `204`: permanently deleted archived book; `409` if still active |
 | `GET` | `/health` | Public | `200`: backend health check, on the backend origin |
 
-Invalid input returns `400`. A valid ID for a missing book returns `404`. Write requests return `401` without a session and `403` with a non-admin session. Better Auth handles registration, sign-in, sign-out, and sessions under `/api/auth`; new accounts receive the `user` role.
+Archiving retains the book in MongoDB and hides it from the public catalog without changing its availability. Invalid input returns `400`. A valid ID for a missing book returns `404`. Admin-only requests return `401` without a session and `403` with a non-admin session. Better Auth handles registration, sign-in, sign-out, and sessions under `/api/auth`; new accounts receive the `user` role.
 
 ## Render deployment
 

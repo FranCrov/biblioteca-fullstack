@@ -4,15 +4,18 @@ const model = vi.hoisted(() => ({
   find: vi.fn(),
   countDocuments: vi.fn(),
   findById: vi.fn(),
+  findOne: vi.fn(),
+  findOneAndUpdate: vi.fn(),
   create: vi.fn(),
   findByIdAndUpdate: vi.fn(),
-  findByIdAndDelete: vi.fn(),
+  findOneAndDelete: vi.fn(),
 }));
 
 vi.mock("../src/models/Book.js", () => ({ Book: model }));
 
 import { ApiError } from "../src/lib/api-error.js";
 import {
+  archiveBook,
   createBook,
   deleteBook,
   getBookById,
@@ -52,7 +55,8 @@ describe("books service", () => {
       sortOrder: "asc",
     });
 
-    expect(model.find).toHaveBeenCalledWith({ available: false });
+    expect(model.find).toHaveBeenCalledWith({ archivedAt: null, available: false });
+    expect(model.countDocuments).toHaveBeenCalledWith({ archivedAt: null, available: false });
     expect(query.sort).toHaveBeenCalledWith({ title: 1 });
     expect(query.skip).toHaveBeenCalledWith(5);
     expect(query.limit).toHaveBeenCalledWith(5);
@@ -72,19 +76,30 @@ describe("books service", () => {
     expect(filter.$or[0].title.source).toContain("a\\+b\\(c\\)");
   });
 
-  it("returns a book by a valid id", async () => {
-    model.findById.mockResolvedValue(book);
+  it("does not restrict the archive state of the admin list", async () => {
+    createListQuery([book, { ...book, archivedAt: new Date() }]);
+    model.countDocuments.mockResolvedValue(2);
+    await expect(listBooks({ page: 1, limit: 10 }, "all")).resolves.toMatchObject({
+      meta: { total: 2 },
+    });
+    expect(model.find).toHaveBeenCalledWith({});
+    expect(model.countDocuments).toHaveBeenCalledWith({});
+  });
+
+  it("returns an active book by a valid id", async () => {
+    model.findOne.mockResolvedValue(book);
 
     await expect(getBookById(book._id)).resolves.toBe(book);
+    expect(model.findOne).toHaveBeenCalledWith({ _id: book._id, archivedAt: null });
   });
 
   it("rejects malformed ids before querying and reports missing books as 404", async () => {
     await expect(getBookById("no-es-un-id")).rejects.toMatchObject({
       status: 400,
     });
-    expect(model.findById).not.toHaveBeenCalled();
+    expect(model.findOne).not.toHaveBeenCalled();
 
-    model.findById.mockResolvedValue(null);
+    model.findOne.mockResolvedValue(null);
     await expect(getBookById("507f1f77bcf86cd799439011")).rejects.toMatchObject(
       { status: 404 },
     );
@@ -120,13 +135,31 @@ describe("books service", () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
-  it("deletes existing books and reports missing books as 404", async () => {
-    model.findByIdAndDelete.mockResolvedValue(book);
+  it("marks the archive date once without deleting or resetting availability", async () => {
+    const archived = { ...book, archivedAt: new Date() };
+    model.findOneAndUpdate.mockResolvedValueOnce(archived).mockResolvedValue(null);
+    model.findById.mockResolvedValueOnce(archived).mockResolvedValue(null);
+    await expect(archiveBook(book._id)).resolves.toBe(archived);
+    expect(model.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: book._id, archivedAt: null },
+      { $set: { archivedAt: expect.any(Date) } },
+      { new: true },
+    );
+    await expect(archiveBook(book._id)).resolves.toBe(archived);
+    await expect(archiveBook(book._id)).rejects.toMatchObject({ status: 404 });
+    expect(model.findOneAndDelete).not.toHaveBeenCalled();
+  });
+
+  it("deletes only archived books atomically and distinguishes active from missing books", async () => {
+    model.findOneAndDelete.mockResolvedValue({ ...book, archivedAt: new Date() });
     await expect(
       deleteBook("507f1f77bcf86cd799439011"),
     ).resolves.toBeUndefined();
+    expect(model.findOneAndDelete).toHaveBeenCalledWith({ _id: book._id, archivedAt: { $type: "date" } });
 
-    model.findByIdAndDelete.mockResolvedValue(null);
+    model.findOneAndDelete.mockResolvedValue(null);
+    model.findById.mockResolvedValueOnce(book).mockResolvedValue(null);
+    await expect(deleteBook(book._id)).rejects.toMatchObject({ status: 409 });
     await expect(deleteBook("507f1f77bcf86cd799439011")).rejects.toMatchObject({
       status: 404,
     });

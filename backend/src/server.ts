@@ -5,6 +5,7 @@ import { connectDB } from "./config/db.js";
 import { env } from "./config/env.js";
 import { getAuth } from "./lib/auth.js";
 import { apiRouter } from "./routes/index.js";
+import { createDocsRouter } from "./routes/docs.routes.js";
 import { errorMiddleware, notFound } from "./middlewares/error.middleware.js";
 
 const app = express();
@@ -23,6 +24,7 @@ app.get("/health", (_req, res) => {
   res.status(200).json({ status: "ok" });
 });
 
+app.use("/api/docs", createDocsRouter());
 app.use("/api/v1", apiRouter);
 app.use("/api", notFound);
 app.use(errorMiddleware);

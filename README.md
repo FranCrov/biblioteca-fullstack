@@ -74,6 +74,10 @@ Never commit `backend/.env`, database credentials, signing secrets, or OAuth sec
 
 Archiving retains the book in MongoDB and hides it from the public catalog. Restoring it makes it visible again. Neither action changes loan availability; use **Edit → Availability** in the admin panel for that. Invalid input returns `400`. A valid ID for a missing book returns `404`. Admin-only requests return `401` without a session and `403` with a non-admin session. Better Auth handles registration, sign-in, sign-out, and sessions under `/api/auth`; new accounts receive the `user` role.
 
+## API documentation
+
+Open `/api/docs` on the backend origin for the read-only reference UI. `/api/docs/swagger.json` serves the Swagger 2.0 document for import into other tools. It currently describes backend health.
+
 ## Render deployment
 
 | Service | Render type | Root directory | Build command | Start or publish |

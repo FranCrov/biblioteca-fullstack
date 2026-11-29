@@ -11,4 +11,5 @@ booksRouter.get("/:id", controller.get);
 booksRouter.post("/", authMiddleware, requireRole("admin"), validateBody(createBookSchema), controller.create);
 booksRouter.put("/:id", authMiddleware, requireRole("admin"), validateBody(updateBookSchema), controller.update);
 booksRouter.patch("/:id/archive", authMiddleware, requireRole("admin"), controller.archive);
+booksRouter.patch("/:id/restore", authMiddleware, requireRole("admin"), controller.restore);
 booksRouter.delete("/:id", authMiddleware, requireRole("admin"), controller.remove);

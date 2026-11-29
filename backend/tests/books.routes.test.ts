@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/services/books.service.js", () => ({
   listBooks: vi.fn(), getBookById: vi.fn(), createBook: vi.fn(),
-  updateBook: vi.fn(), archiveBook: vi.fn(), deleteBook: vi.fn(),
+  updateBook: vi.fn(), archiveBook: vi.fn(), restoreBook: vi.fn(), deleteBook: vi.fn(),
 }));
 vi.mock("../src/lib/auth.js", () => ({
   getAuth: () => ({ api: { getSession: async ({ headers }: { headers: Headers }) => {
@@ -80,6 +80,28 @@ describe("books HTTP API", () => {
     vi.mocked(books.deleteBook).mockRejectedValueOnce(new ApiError(409, "Archive the book before deleting it"));
     expect((await request(app).delete(`${path}/1`).set("x-test-role", "admin")).status).toBe(409);
   });
+  it("lets only admins restore a book and preserves its loan availability", async () => {
+    const id = "000000000000000000000001";
+    const path = `/api/v1/books/${id}/restore`;
+    expect((await request(app).patch(path)).status).toBe(401);
+    expect((await request(app).patch(path).set("x-test-role", "user")).status).toBe(403);
+    expect(books.restoreBook).not.toHaveBeenCalled();
+
+    vi.mocked(books.restoreBook).mockResolvedValue(Book.hydrate({ _id: id, ...book, available: false, archivedAt: null }));
+    const restored = await request(app).patch(path).set("x-test-role", "admin");
+    expect(restored.status).toBe(200);
+    expect(restored.body).toEqual({ id, ...book, available: false, addedAt: expect.any(String) });
+    expect(books.restoreBook).toHaveBeenCalledExactlyOnceWith(id);
+  });
+
+  it.each([false, true])("accepts availability %s as a boolean on update", async (available) => {
+    vi.mocked(books.updateBook).mockResolvedValue({ ...book, available } as never);
+    const response = await request(app).put("/api/v1/books/1").set("x-test-role", "admin").send({ available });
+    expect(response.status).toBe(200);
+    expect(response.body.available).toBe(available);
+    expect(books.updateBook).toHaveBeenCalledExactlyOnceWith("1", { available });
+  });
+
   it("handles missing books, invalid input, updates and deletion", async () => {
     vi.mocked(books.getBookById).mockRejectedValue(new ApiError(404, "Book not found"));
     expect((await request(app).get("/api/v1/books/000000000000000000000000")).status).toBe(404);

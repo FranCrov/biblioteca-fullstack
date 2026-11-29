@@ -68,10 +68,11 @@ Never commit `backend/.env`, database credentials, signing secrets, or OAuth sec
 | `POST` | `/api/v1/books` | `admin` | `201`: created book |
 | `PUT` | `/api/v1/books/:id` | `admin` | `200`: updated book |
 | `PATCH` | `/api/v1/books/:id/archive` | `admin` | `200`: archived book; repeated requests preserve `archivedAt` |
+| `PATCH` | `/api/v1/books/:id/restore` | `admin` | `200`: book visible again; an already active book is returned unchanged |
 | `DELETE` | `/api/v1/books/:id` | `admin` | `204`: permanently deleted archived book; `409` if still active |
 | `GET` | `/health` | Public | `200`: backend health check, on the backend origin |
 
-Archiving retains the book in MongoDB and hides it from the public catalog without changing its availability. Invalid input returns `400`. A valid ID for a missing book returns `404`. Admin-only requests return `401` without a session and `403` with a non-admin session. Better Auth handles registration, sign-in, sign-out, and sessions under `/api/auth`; new accounts receive the `user` role.
+Archiving retains the book in MongoDB and hides it from the public catalog. Restoring it makes it visible again. Neither action changes loan availability; use **Edit → Availability** in the admin panel for that. Invalid input returns `400`. A valid ID for a missing book returns `404`. Admin-only requests return `401` without a session and `403` with a non-admin session. Better Auth handles registration, sign-in, sign-out, and sessions under `/api/auth`; new accounts receive the `user` role.
 
 ## Render deployment
 

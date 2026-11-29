@@ -19,6 +19,9 @@ export const update: RequestHandler = async (req, res) => {
 export const archive: RequestHandler = async (req, res) => {
   res.json(await books.archiveBook(String(req.params.id)));
 };
+export const restore: RequestHandler = async (req, res) => {
+  res.json(await books.restoreBook(String(req.params.id)));
+};
 export const remove: RequestHandler = async (req, res) => {
   await books.deleteBook(String(req.params.id));
   res.status(204).end();

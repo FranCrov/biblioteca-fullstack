@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   archive: vi.fn(),
+  restore: vi.fn(),
   remove: vi.fn(),
 }));
 
@@ -18,6 +19,7 @@ vi.mock("../store/api", () => ({
   useUpdateBookMutation: () => [api.update],
   useArchiveBookMutation: () => [api.archive],
   useDeleteBookMutation: () => [api.remove],
+  useRestoreBookMutation: () => [api.restore],
 }));
 
 const book = {
@@ -51,6 +53,7 @@ function open(books: typeof book[] = []) {
   api.create.mockResolvedValue({ data: book });
   api.update.mockResolvedValue({ data: book });
   api.archive.mockResolvedValue({ data: archivedBook });
+  api.restore.mockResolvedValue({ data: book });
   api.remove.mockResolvedValue({ data: undefined });
   const router = createMemoryRouter([{ path: "/admin", element: <Admin /> }], {
     initialEntries: ["/admin"],
@@ -109,6 +112,20 @@ test("edits an existing title", async () => {
 });
 
 // jsdom does not implement the native modal lifecycle or keyboard dismissal.
+test.each([false, true])("edits availability to %s without archiving", async (available) => {
+  open([{ ...book, available: !available }]);
+  fireEvent.click(screen.getByRole("button", { name: `Edit ${book.title}` }));
+  const select = screen.getByRole("combobox", { name: "Availability" }) as HTMLSelectElement;
+  expect(select.value).toBe(String(!available));
+  fireEvent.change(select, { target: { value: String(available) } });
+  fireEvent.submit(screen.getByRole("form", { name: "Save changes" }));
+  await waitFor(() => expect(api.update).toHaveBeenCalledExactlyOnceWith({
+    id: book.id, data: expect.objectContaining({ available }),
+  }));
+  expect(api.archive).not.toHaveBeenCalled();
+  expect(api.restore).not.toHaveBeenCalled();
+});
+
 HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
 HTMLDialogElement.prototype.close ??= function () { this.open = false; };
 
@@ -116,6 +133,30 @@ function openDeleteDialog() {
   fireEvent.click(screen.getByRole("button", { name: `Delete ${book.title}` }));
   return screen.getByRole("dialog", { name: `Delete “${book.title}”?` });
 }
+
+test("restores the selected archived book only after confirmation", async () => {
+  const unavailable = { ...archivedBook, available: false };
+  const active = { ...book, id: "active-book", title: "Active book" };
+  const records = [unavailable, active];
+  open(records);
+  api.restore.mockImplementation(async () => {
+    records[0] = { ...unavailable, archivedAt: null };
+    return { data: records[0] };
+  });
+  expect(screen.queryByRole("button", { name: `Restore ${active.title}` })).toBeNull();
+  const opener = screen.getByRole("button", { name: `Restore ${book.title}` });
+  fireEvent.click(opener);
+  const dialog = screen.getByRole("dialog", { name: `Restore “${book.title}”?` });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(api.restore).not.toHaveBeenCalled();
+  fireEvent.click(opener);
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Restore book" }));
+  expect(await screen.findByText("Unavailable")).toBeDefined();
+  expect(api.restore).toHaveBeenCalledExactlyOnceWith(book.id);
+  expect(api.archive).not.toHaveBeenCalled();
+  expect(api.remove).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: `Delete ${book.title}` })).toBeNull();
+});
 
 test.each(["Cancel", "Escape"])("dismisses deletion with %s without sending a request", (action) => {
   open([archivedBook]);

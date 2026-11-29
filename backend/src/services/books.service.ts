@@ -103,6 +103,17 @@ export async function archiveBook(id: string): Promise<BookDocument> {
   return book;
 }
 
+export async function restoreBook(id: string): Promise<BookDocument> {
+  validateId(id);
+  const book = await Book.findOneAndUpdate(
+    { _id: id, archivedAt: { $type: "date" } },
+    { $set: { archivedAt: null } },
+    { returnDocument: "after" },
+  ) ?? await Book.findById(id);
+  if (!book) throw new ApiError(404, "Book not found");
+  return book;
+}
+
 export async function deleteBook(id: string): Promise<void> {
   validateId(id);
   const deleted = await Book.findOneAndDelete({ _id: id, archivedAt: { $type: "date" } });

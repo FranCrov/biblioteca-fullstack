@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { BookForm } from "../components/BookForm";
 import { ConfirmBookAction, type BookAction } from "../components/ConfirmBookAction";
 import { parseBookFilters, type BookFormValues } from "../schemas/book.schema";
@@ -12,7 +13,14 @@ import {
 } from "../store/api";
 import type { Book } from "../types/book";
 
-const filters = parseBookFilters(new URLSearchParams("limit=50"));
+const defaultFilters = parseBookFilters(new URLSearchParams("limit=50"));
+
+function withBookPage(params: URLSearchParams, page: number) {
+  const next = new URLSearchParams(params);
+  if (page === 1) next.delete("page");
+  else next.set("page", String(page));
+  return next;
+}
 
 function errorMessage(error: unknown, fallback: string) {
   const detail = error as {
@@ -27,13 +35,27 @@ export function Admin() {
   const [editing, setEditing] = useState<Book>();
   const [creating, setCreating] = useState(false);
   const [pendingAction, setPendingAction] = useState<{ book: Book; action: BookAction }>();
-  const { currentData, isFetching, isError } = useGetAdminBooksQuery(filters);
+  const [params, setParams] = useSearchParams();
+  const { page } = parseBookFilters(params);
+  const { currentData, isFetching, isError } = useGetAdminBooksQuery({
+    ...defaultFilters,
+    page,
+  });
   const [createBook] = useCreateBookMutation();
   const [updateBook] = useUpdateBookMutation();
   const [archiveBook] = useArchiveBookMutation();
   const [restoreBook] = useRestoreBookMutation();
   const [deleteBook] = useDeleteBookMutation();
   const books = currentData?.data ?? [];
+  const meta = currentData?.meta;
+  const lastPage = Math.max(1, meta?.totalPages ?? 1);
+  const pageOutOfRange = meta !== undefined && page > lastPage;
+
+  useEffect(() => {
+    if (!isFetching && !isError && pageOutOfRange) {
+      setParams(withBookPage(params, lastPage), { replace: true });
+    }
+  }, [isFetching, isError, pageOutOfRange, lastPage, params, setParams]);
 
   async function save(values: BookFormValues) {
     if (editing) {
@@ -80,11 +102,13 @@ export function Admin() {
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(18rem,1fr)]">
         <section className="surface overflow-hidden" aria-label="Book list">
-          {isFetching && <p className="p-5" role="status">Loading books…</p>}
+          {(isFetching || (!isError && pageOutOfRange)) && (
+            <p className="p-5" role="status">Loading books…</p>
+          )}
           {isError && (
             <p className="p-5" role="alert">Could not load books. Try again.</p>
           )}
-          {!isFetching && !isError && books.length === 0 && (
+          {!isFetching && !isError && !pageOutOfRange && books.length === 0 && (
             <div className="p-8 text-center">
               <p className="font-display text-2xl">The shelves are empty.</p>
               <p className="mt-2 text-ink/70">Start with the first title.</p>
@@ -149,6 +173,34 @@ export function Admin() {
                 </tbody>
               </table>
             </div>
+          )}
+          {meta && meta.total > 0 && !isError && !pageOutOfRange && (
+            <nav
+              aria-label="Book pagination"
+              className="flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 p-5"
+            >
+              <p aria-live="polite" className="text-sm text-ink/70">
+                {meta.total} {meta.total === 1 ? "book" : "books"} · Page {page} of {meta.totalPages}
+              </p>
+              <div className="flex gap-2">
+                <button
+                  className="btn-secondary"
+                  type="button"
+                  disabled={isFetching || page === 1}
+                  onClick={() => setParams(withBookPage(params, page - 1))}
+                >
+                  Previous
+                </button>
+                <button
+                  className="btn-secondary"
+                  type="button"
+                  disabled={isFetching || page >= lastPage}
+                  onClick={() => setParams(withBookPage(params, page + 1))}
+                >
+                  Next
+                </button>
+              </div>
+            </nav>
           )}
         </section>
 

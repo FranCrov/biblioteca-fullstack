@@ -72,7 +72,286 @@ export interface SwaggerSpec {
   definitions: Record<string, Schema>;
 }
 
+const bookExample = {
+  id: "000000000000000000000001",
+  title: "Example Title",
+  author: "Example Author",
+  genre: "Fiction",
+  publishedYear: 2020,
+  isbn: "9780000000000",
+  available: true,
+  addedAt: "2026-01-01T00:00:00.000Z",
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+};
+
+function errorResponse(description: string): ResponseObject {
+  return {
+    description,
+    schema: { $ref: "#/definitions/ApiError" },
+  };
+}
+
+function jsonResponse(description: string, definition?: string): ResponseObject {
+  return {
+    description,
+    schema: definition ? { $ref: `#/definitions/${definition}` } : { type: "object" },
+    examples: definition === "Book" ? { "application/json": bookExample } : undefined,
+  };
+}
+
+function idParameter(): Parameter {
+  return {
+    name: "id",
+    in: "path",
+    required: true,
+    type: "string",
+    pattern: "^[a-fA-F0-9]{24}$",
+    description: "MongoDB ObjectId of the book.",
+  };
+}
+
+function listParameters(): Parameter[] {
+  return [
+    { name: "page", in: "query", type: "integer", minimum: 1, description: "Page number. Defaults to 1." },
+    { name: "limit", in: "query", type: "integer", minimum: 1, maximum: 100, description: "Page size. Defaults to 10; the admin UI uses 50." },
+    { name: "available", in: "query", type: "string", enum: ["true", "false"], description: "Filter by loan availability." },
+    { name: "search", in: "query", type: "string", description: "Case-insensitive title, author or genre search." },
+    { name: "genre", in: "query", type: "string", description: "Exact genre filter." },
+    { name: "sortBy", in: "query", type: "string", enum: ["title", "author", "genre", "publishedYear", "isbn", "available", "addedAt", "createdAt", "updatedAt"], description: "Sort field. Defaults to addedAt." },
+    { name: "sortOrder", in: "query", type: "string", enum: ["asc", "desc"], description: "Sort direction. Defaults to desc." },
+  ];
+}
+
+function definitions(): Record<string, Schema> {
+  return {
+    BookInput: {
+      type: "object",
+      required: ["title", "author", "genre", "publishedYear", "isbn"],
+      additionalProperties: false,
+      properties: {
+        title: { type: "string", description: "1–120 characters." },
+        author: { type: "string", description: "1–120 characters." },
+        genre: { type: "string", description: "1–60 characters." },
+        publishedYear: { type: "integer", minimum: 1450, maximum: new Date().getFullYear() + 1 },
+        isbn: { type: "string", pattern: "^(\\d{10}|\\d{13})$", description: "10 or 13 digits; unique." },
+        available: { type: "boolean", default: true, description: "Loan availability, independent of archiving." },
+      },
+    },
+    BookUpdate: {
+      type: "object",
+      minProperties: 1,
+      description: "At least one known BookInput field. Unknown fields are rejected.",
+      properties: {
+        title: { type: "string" },
+        author: { type: "string" },
+        genre: { type: "string" },
+        publishedYear: { type: "integer" },
+        isbn: { type: "string" },
+        available: { type: "boolean" },
+      },
+    },
+    Book: {
+      type: "object",
+      properties: {
+        id: { type: "string" },
+        title: { type: "string" },
+        author: { type: "string" },
+        genre: { type: "string" },
+        publishedYear: { type: "integer" },
+        isbn: { type: "string" },
+        available: { type: "boolean" },
+        archivedAt: { type: "string", format: "date-time", description: "Present only for archived books." },
+        addedAt: { type: "string", format: "date-time" },
+        createdAt: { type: "string", format: "date-time" },
+        updatedAt: { type: "string", format: "date-time" },
+      },
+      example: bookExample,
+    },
+    PaginationMeta: {
+      type: "object",
+      properties: {
+        total: { type: "integer" },
+        page: { type: "integer" },
+        limit: { type: "integer" },
+        totalPages: { type: "integer" },
+      },
+    },
+    BookList: {
+      type: "object",
+      properties: {
+        data: { type: "array", items: { $ref: "#/definitions/Book" } },
+        meta: { $ref: "#/definitions/PaginationMeta" },
+      },
+    },
+    ApiError: {
+      type: "object",
+      properties: {
+        success: { type: "boolean", example: false },
+        error: {
+          type: "object",
+          properties: {
+            message: { type: "string" },
+            details: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  path: { type: "array", items: { type: "string" } },
+                  message: { type: "string" },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
+function addBookPaths(paths: Record<string, PathItem>): void {
+  paths["/health"] = {
+    get: {
+      summary: "Backend health check",
+      operationId: "healthGet",
+      tags: ["Health"],
+      responses: {
+        "200": {
+          description: "Backend is running.",
+          schema: { type: "object", required: ["status"], properties: { status: { type: "string", enum: ["ok"] } } },
+        },
+      },
+    },
+  };
+
+  paths["/api/v1/books"] = {
+    get: {
+      summary: "List active books",
+      description: "Public, paginated catalog. Archived books are hidden.",
+      operationId: "booksList",
+      tags: ["Books"],
+      parameters: listParameters(),
+      responses: {
+        "200": jsonResponse("Paginated active books.", "BookList"),
+        "400": errorResponse("Invalid query parameters."),
+      },
+    },
+    post: {
+      summary: "Create a book",
+      description: "Requires an admin session cookie. Availability is independent of archiving.",
+      operationId: "booksCreate",
+      tags: ["Books"],
+      parameters: [{ name: "book", in: "body", required: true, schema: { $ref: "#/definitions/BookInput" } }],
+      responses: {
+        "201": jsonResponse("Created book.", "Book"),
+        "400": errorResponse("Validation failed."),
+        "401": errorResponse("No session cookie was supplied."),
+        "403": errorResponse("The session user is not an admin."),
+        "409": errorResponse("The ISBN already exists."),
+      },
+    },
+  };
+
+  paths["/api/v1/books/admin"] = {
+    get: {
+      summary: "List all books for administration",
+      description: "Requires an admin session cookie. Includes archived books.",
+      operationId: "booksListAdmin",
+      tags: ["Books"],
+      parameters: listParameters(),
+      responses: {
+        "200": jsonResponse("Paginated books including archived ones.", "BookList"),
+        "400": errorResponse("Invalid query parameters."),
+        "401": errorResponse("No session cookie was supplied."),
+        "403": errorResponse("The session user is not an admin."),
+      },
+    },
+  };
+
+  paths["/api/v1/books/{id}"] = {
+    get: {
+      summary: "Get an active book",
+      description: "Public. Archived books return 404.",
+      operationId: "booksGet",
+      tags: ["Books"],
+      parameters: [idParameter()],
+      responses: {
+        "200": jsonResponse("Active book.", "Book"),
+        "400": errorResponse("Invalid book id."),
+        "404": errorResponse("Book not found or archived."),
+      },
+    },
+    put: {
+      summary: "Update a book",
+      description: "Requires an admin session cookie. Unknown fields are rejected.",
+      operationId: "booksUpdate",
+      tags: ["Books"],
+      parameters: [idParameter(), { name: "book", in: "body", required: true, schema: { $ref: "#/definitions/BookUpdate" } }],
+      responses: {
+        "200": jsonResponse("Updated book.", "Book"),
+        "400": errorResponse("Validation failed or invalid id."),
+        "401": errorResponse("No session cookie was supplied."),
+        "403": errorResponse("The session user is not an admin."),
+        "404": errorResponse("Book not found."),
+        "409": errorResponse("The ISBN already exists."),
+      },
+    },
+    delete: {
+      summary: "Permanently delete an archived book",
+      description: "Requires an admin session cookie. Only archived books can be deleted.",
+      operationId: "booksDelete",
+      tags: ["Books"],
+      parameters: [idParameter()],
+      responses: {
+        "204": { description: "Book permanently deleted." },
+        "400": errorResponse("Invalid book id."),
+        "401": errorResponse("No session cookie was supplied."),
+        "403": errorResponse("The session user is not an admin."),
+        "404": errorResponse("Book not found."),
+        "409": errorResponse("The book must be archived before deletion."),
+      },
+    },
+  };
+
+  paths["/api/v1/books/{id}/archive"] = {
+    patch: {
+      summary: "Archive a book",
+      description: "Requires an admin session cookie. Archived books leave the public catalog but remain in the admin list.",
+      operationId: "booksArchive",
+      tags: ["Books"],
+      parameters: [idParameter()],
+      responses: {
+        "200": jsonResponse("Archived book.", "Book"),
+        "400": errorResponse("Invalid book id."),
+        "401": errorResponse("No session cookie was supplied."),
+        "403": errorResponse("The session user is not an admin."),
+        "404": errorResponse("Book not found."),
+      },
+    },
+  };
+
+  paths["/api/v1/books/{id}/restore"] = {
+    patch: {
+      summary: "Restore an archived book",
+      description: "Requires an admin session cookie. The book returns to the public catalog without changing availability.",
+      operationId: "booksRestore",
+      tags: ["Books"],
+      parameters: [idParameter()],
+      responses: {
+        "200": jsonResponse("Restored book.", "Book"),
+        "400": errorResponse("Invalid book id."),
+        "401": errorResponse("No session cookie was supplied."),
+        "403": errorResponse("The session user is not an admin."),
+        "404": errorResponse("Book not found."),
+      },
+    },
+  };
+}
+
 export function buildSwaggerSpec(): SwaggerSpec {
+  const paths: Record<string, PathItem> = {};
+  addBookPaths(paths);
+
   return {
     swagger: "2.0",
     info: {
@@ -83,22 +362,11 @@ export function buildSwaggerSpec(): SwaggerSpec {
     basePath: "/",
     consumes: ["application/json"],
     produces: ["application/json"],
-    tags: [{ name: "Health", description: "Backend liveness." }],
-    paths: {
-      "/health": {
-        get: {
-          summary: "Backend health check",
-          operationId: "healthGet",
-          tags: ["Health"],
-          responses: {
-            "200": {
-              description: "Backend is running.",
-              schema: { type: "object", required: ["status"], properties: { status: { type: "string", enum: ["ok"] } } },
-            },
-          },
-        },
-      },
-    },
-    definitions: {},
+    tags: [
+      { name: "Books", description: "Catalog and admin book operations." },
+      { name: "Health", description: "Backend liveness." },
+    ],
+    paths,
+    definitions: definitions(),
   };
 }

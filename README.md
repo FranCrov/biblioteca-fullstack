@@ -76,7 +76,9 @@ Archiving retains the book in MongoDB and hides it from the public catalog. Rest
 
 ## API documentation
 
-Open `/api/docs` on the backend origin for the read-only reference UI. `/api/docs/swagger.json` serves the Swagger 2.0 document for import into other tools. It describes backend health and Books, including admin role requirements and the archive/restore lifecycle.
+Open `/api/docs` on the backend origin for the read-only reference UI. `/api/docs/swagger.json` serves the Swagger 2.0 document for import into other tools. It lists books, health, and the Better Auth routes registered by the backend. The separate **Dash infrastructure** group is an inventory of provider routes; Better Auth Infra does not supply their response schemas.
+
+For authenticated application requests, sign in on the configured application origin (`BETTER_AUTH_URL`) and make requests from that origin. Browsers send the HTTP-only, SameSite=Lax `better-auth.session_token` cookie automatically (named `__Secure-better-auth.session_token` on HTTPS). The application does not use a Bearer header for sessions. Book writes require the `admin` role; the docs UI itself does not send write requests. Run `npm.cmd --prefix backend test -- --run tests/docs.routes.test.ts` for the route and contract checks.
 
 ## Render deployment
 

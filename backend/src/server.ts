@@ -24,7 +24,7 @@ app.get("/health", (_req, res) => {
   res.status(200).json({ status: "ok" });
 });
 
-app.use("/api/docs", createDocsRouter());
+app.use("/api/docs", createDocsRouter(() => getAuth()));
 app.use("/api/v1", apiRouter);
 app.use("/api", notFound);
 app.use(errorMiddleware);

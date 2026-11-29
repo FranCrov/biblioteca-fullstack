@@ -1,3 +1,5 @@
+import { addAuthPaths, authDefinitions, type AuthLike } from "./auth-swagger.js";
+
 type HttpMethod = "get" | "post" | "put" | "patch" | "delete" | "options" | "head";
 
 export interface Schema {
@@ -348,25 +350,29 @@ function addBookPaths(paths: Record<string, PathItem>): void {
   };
 }
 
-export function buildSwaggerSpec(): SwaggerSpec {
+export function buildSwaggerSpec(auth: AuthLike = { api: {} }): SwaggerSpec {
   const paths: Record<string, PathItem> = {};
   addBookPaths(paths);
+  addAuthPaths(paths, auth);
 
   return {
     swagger: "2.0",
     info: {
       title: "Biblioteca API",
       version: "1.0.0",
-      description: "Read-only reference for Biblioteca backend endpoints.",
+      description:
+        "Biblioteca application routes use the signed, HTTP-only, SameSite=Lax Better Auth session cookie: better-auth.session_token (prefixed with __Secure- on HTTPS). Make browser requests on the configured application origin; the session is not sent as a Bearer token. Books admin routes require the admin role. Dash infrastructure operations are listed separately and use their own authorization.",
     },
     basePath: "/",
     consumes: ["application/json"],
     produces: ["application/json"],
     tags: [
       { name: "Books", description: "Catalog and admin book operations." },
+      { name: "Authentication", description: "Enabled Better Auth endpoints, including plugins." },
+      { name: "Dash infrastructure", description: "Provider-managed operations; not part of the Biblioteca client API." },
       { name: "Health", description: "Backend liveness." },
     ],
     paths,
-    definitions: definitions(),
+    definitions: { ...definitions(), ...authDefinitions },
   };
 }

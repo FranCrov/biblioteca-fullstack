@@ -76,7 +76,7 @@ Archiving retains the book in MongoDB and hides it from the public catalog. Rest
 
 ## API documentation
 
-Open `/api/docs` on the backend origin for the read-only reference UI. `/api/docs/swagger.json` serves the Swagger 2.0 document for import into other tools. It currently describes backend health.
+Open `/api/docs` on the backend origin for the read-only reference UI. `/api/docs/swagger.json` serves the Swagger 2.0 document for import into other tools. It describes backend health and Books, including admin role requirements and the archive/restore lifecycle.
 
 ## Render deployment
 

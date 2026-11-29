@@ -74,6 +74,10 @@ export const booksApi = libraryApi.injectEndpoints({
       query: (id) => ({ url: `/books/${encodeURIComponent(id)}/archive`, method: "PATCH" }),
       invalidatesTags: (_result, error) => (error ? [] : ["Books"]),
     }),
+    restoreBook: build.mutation<Book, string>({
+      query: (id) => ({ url: `/books/${encodeURIComponent(id)}/restore`, method: "PATCH" }),
+      invalidatesTags: (_result, error) => (error ? [] : ["Books"]),
+    }),
     deleteBook: build.mutation<void, string>({
       query: (id) => ({
         url: `/books/${encodeURIComponent(id)}`,
@@ -91,5 +95,6 @@ export const {
   useCreateBookMutation,
   useUpdateBookMutation,
   useArchiveBookMutation,
+  useRestoreBookMutation,
   useDeleteBookMutation,
 } = booksApi;

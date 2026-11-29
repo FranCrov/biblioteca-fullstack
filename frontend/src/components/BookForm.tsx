@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { bookFormSchema, type BookFormValues } from "../schemas/book.schema";
 import type { Book } from "../types/book";
 
@@ -26,6 +26,7 @@ export function BookForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
   const [serverError, setServerError] = useState<string>();
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
@@ -93,14 +94,25 @@ export function BookForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
         />
         {errors.isbn && <p role="alert">{errors.isbn.message}</p>}
       </div>
-      <label className="flex items-center gap-2" htmlFor="book-available">
-        <input
-          id="book-available"
-          type="checkbox"
-          {...register("available")}
+      <div className="grid gap-1">
+        <label htmlFor="book-available">Availability</label>
+        <Controller
+          name="available"
+          control={control}
+          render={({ field: input }) => (
+            <select
+              {...input}
+              id="book-available"
+              className={field}
+              value={String(input.value)}
+              onChange={(event) => input.onChange(event.target.value === "true")}
+            >
+              <option value="true">Available to borrow</option>
+              <option value="false">Unavailable to borrow</option>
+            </select>
+          )}
         />
-        Available to borrow
-      </label>
+      </div>
       {serverError && <p role="alert">{serverError}</p>}
       <div className="flex flex-wrap gap-3">
         <button className="btn-primary" disabled={isSubmitting} type="submit">

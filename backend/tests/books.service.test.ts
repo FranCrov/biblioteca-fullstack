@@ -20,6 +20,7 @@ import {
   deleteBook,
   getBookById,
   listBooks,
+  restoreBook,
   updateBook,
 } from "../src/services/books.service.js";
 
@@ -40,7 +41,7 @@ function createListQuery(result: unknown[]) {
 
 describe("books service", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
   });
 
   it("lists filtered books with pagination metadata", async () => {
@@ -147,6 +148,23 @@ describe("books service", () => {
     );
     await expect(archiveBook(book._id)).resolves.toBe(archived);
     await expect(archiveBook(book._id)).rejects.toMatchObject({ status: 404 });
+    expect(model.findOneAndDelete).not.toHaveBeenCalled();
+  });
+
+  it("atomically clears only the archive flag and treats an already active book as restored", async () => {
+    const restored = { ...book, available: false, archivedAt: null };
+    model.findOneAndUpdate.mockResolvedValueOnce(restored).mockResolvedValue(null);
+    model.findById.mockResolvedValueOnce(restored).mockResolvedValue(null);
+    await expect(restoreBook("invalid")).rejects.toMatchObject({ status: 400 });
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+    await expect(restoreBook(book._id)).resolves.toBe(restored);
+    expect(model.findOneAndUpdate).toHaveBeenCalledExactlyOnceWith(
+      { _id: book._id, archivedAt: { $type: "date" } },
+      { $set: { archivedAt: null } },
+      { returnDocument: "after" },
+    );
+    await expect(restoreBook(book._id)).resolves.toBe(restored);
+    await expect(restoreBook(book._id)).rejects.toMatchObject({ status: 404 });
     expect(model.findOneAndDelete).not.toHaveBeenCalled();
   });
 

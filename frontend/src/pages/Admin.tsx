@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { BookForm } from "../components/BookForm";
-import { ConfirmBookRemoval } from "../components/ConfirmBookRemoval";
+import { ConfirmBookAction, type BookAction } from "../components/ConfirmBookAction";
 import { parseBookFilters, type BookFormValues } from "../schemas/book.schema";
 import {
   useArchiveBookMutation,
   useCreateBookMutation,
   useDeleteBookMutation,
   useGetAdminBooksQuery,
+  useRestoreBookMutation,
   useUpdateBookMutation,
 } from "../store/api";
 import type { Book } from "../types/book";
@@ -25,11 +26,12 @@ function errorMessage(error: unknown, fallback: string) {
 export function Admin() {
   const [editing, setEditing] = useState<Book>();
   const [creating, setCreating] = useState(false);
-  const [pendingRemoval, setPendingRemoval] = useState<Book>();
+  const [pendingAction, setPendingAction] = useState<{ book: Book; action: BookAction }>();
   const { currentData, isFetching, isError } = useGetAdminBooksQuery(filters);
   const [createBook] = useCreateBookMutation();
   const [updateBook] = useUpdateBookMutation();
   const [archiveBook] = useArchiveBookMutation();
+  const [restoreBook] = useRestoreBookMutation();
   const [deleteBook] = useDeleteBookMutation();
   const books = currentData?.data ?? [];
 
@@ -46,9 +48,9 @@ export function Admin() {
     return undefined;
   }
 
-  async function remove(book: Book) {
-    const action = book.archivedAt ? "delete" : "archive";
-    const result = await (action === "delete" ? deleteBook(book.id) : archiveBook(book.id));
+  async function applyAction({ book, action }: { book: Book; action: BookAction }) {
+    const mutation = { archive: archiveBook, restore: restoreBook, delete: deleteBook }[action];
+    const result = await mutation(book.id);
     return "error" in result ? result.error?.message || `Could not ${action} the book.` : undefined;
   }
 
@@ -62,7 +64,7 @@ export function Admin() {
           <h1 className="font-display text-4xl font-semibold text-accent">
             Manage books
           </h1>
-          <p className="mt-2 text-ink/70">Add, edit, and archive titles. Only archived books can be deleted.</p>
+          <p className="mt-2 text-ink/70">Add, edit, archive, or restore titles. Only archived books can be deleted.</p>
         </div>
         <button
           className="btn-primary"
@@ -113,7 +115,7 @@ export function Admin() {
                         </span>
                       </td>
                       <td className="px-5 py-4">
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                           <button
                             className="btn-quiet"
                             onClick={() => {
@@ -126,11 +128,20 @@ export function Admin() {
                           </button>
                           <button
                             className={book.archivedAt ? "btn-quiet btn-danger" : "btn-quiet"}
-                            onClick={() => setPendingRemoval(book)}
+                            onClick={() => setPendingAction({ book, action: book.archivedAt ? "delete" : "archive" })}
                             type="button"
                           >
                             {book.archivedAt ? "Delete" : "Archive"} {book.title}
                           </button>
+                          {book.archivedAt && (
+                            <button
+                              className="btn-quiet"
+                              onClick={() => setPendingAction({ book, action: "restore" })}
+                              type="button"
+                            >
+                              Restore {book.title}
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -169,12 +180,12 @@ export function Admin() {
           )}
         </aside>
       </div>
-      {pendingRemoval && (
-        <ConfirmBookRemoval
-          book={pendingRemoval}
-          action={pendingRemoval.archivedAt ? "delete" : "archive"}
-          onClose={() => setPendingRemoval(undefined)}
-          onConfirm={() => remove(pendingRemoval)}
+      {pendingAction && (
+        <ConfirmBookAction
+          book={pendingAction.book}
+          action={pendingAction.action}
+          onClose={() => setPendingAction(undefined)}
+          onConfirm={() => applyAction(pendingAction)}
         />
       )}
     </>

@@ -14,7 +14,7 @@ const api = vi.hoisted(() => ({
 
 vi.mock("../store/api", () => ({
   useGetBooksQuery: () => api.getBooks(),
-  useGetAdminBooksQuery: () => api.getBooks(),
+  useGetAdminBooksQuery: (filters: { page: number; limit: number }) => api.getBooks(filters),
   useCreateBookMutation: () => [api.create],
   useUpdateBookMutation: () => [api.update],
   useArchiveBookMutation: () => [api.archive],
@@ -44,22 +44,87 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open(books: typeof book[] = []) {
-  api.getBooks.mockReturnValue({
-    currentData: { data: books },
-    isFetching: false,
-    isError: false,
-  });
+function renderAdmin(initialEntry = "/admin") {
   api.create.mockResolvedValue({ data: book });
   api.update.mockResolvedValue({ data: book });
   api.archive.mockResolvedValue({ data: archivedBook });
   api.restore.mockResolvedValue({ data: book });
   api.remove.mockResolvedValue({ data: undefined });
   const router = createMemoryRouter([{ path: "/admin", element: <Admin /> }], {
-    initialEntries: ["/admin"],
+    initialEntries: [initialEntry],
   });
   render(<RouterProvider router={router} />);
+  return router;
 }
+
+function mockBookPages(books: typeof book[]) {
+  api.getBooks.mockImplementation(({ page, limit }: { page: number; limit: number }) => ({
+    currentData: {
+      data: books.slice((page - 1) * limit, page * limit),
+      meta: { page, limit, total: books.length, totalPages: Math.ceil(books.length / limit) },
+    },
+    isFetching: false,
+    isError: false,
+  }));
+}
+
+function open(books: typeof book[] = []) {
+  mockBookPages(books);
+  renderAdmin();
+}
+
+const firstPage = Array.from({ length: 50 }, (_, index) => ({
+  ...book, id: `first-${index}`, title: `First page title ${index + 1}`,
+}));
+const lastBook = { ...archivedBook, id: "last-book", title: "Last page title" };
+
+test("navigates distinct admin pages with server totals and bounded controls", async () => {
+  mockBookPages([...firstPage, lastBook]);
+  const router = renderAdmin();
+  expect(screen.getByText("51 books · Page 1 of 2")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Previous" }).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByText(firstPage[0].title)).toBeDefined();
+
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(await screen.findByText(lastBook.title)).toBeDefined();
+  expect(screen.queryByText(firstPage[0].title)).toBeNull();
+  expect(screen.getByText("51 books · Page 2 of 2")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Next" }).hasAttribute("disabled")).toBe(true);
+  expect(router.state.location.search).toBe("?page=2");
+  expect(api.getBooks).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, limit: 50 }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+  expect(await screen.findByText(firstPage[0].title)).toBeDefined();
+  expect(screen.queryByText(lastBook.title)).toBeNull();
+  expect(api.getBooks).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, limit: 50 }));
+});
+
+test("returns to the last valid page when deletion empties the current page", async () => {
+  const records = [...firstPage, lastBook];
+  mockBookPages(records);
+  const router = renderAdmin("/admin?page=2");
+  api.remove.mockImplementation(async () => {
+    records.pop();
+    return { data: undefined };
+  });
+  fireEvent.click(screen.getByRole("button", { name: `Delete ${lastBook.title}` }));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete permanently" }));
+
+  expect(await screen.findByText("50 books · Page 1 of 1")).toBeDefined();
+  expect(api.remove).toHaveBeenCalledExactlyOnceWith(lastBook.id);
+  expect(screen.queryByText("The shelves are empty.")).toBeNull();
+  expect(screen.getByText(firstPage[0].title)).toBeDefined();
+  expect(router.state.location.search).toBe("");
+});
+
+test("normalizes an out-of-range page when no books remain", async () => {
+  mockBookPages([]);
+  const router = renderAdmin("/admin?page=2");
+
+  expect(await screen.findByText("The shelves are empty.")).toBeDefined();
+  expect(screen.queryByRole("navigation", { name: "Book pagination" })).toBeNull();
+  expect(router.state.location.search).toBe("");
+});
 
 function fillBook(title: string) {
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: title } });

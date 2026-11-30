@@ -13,6 +13,10 @@ The `Book` entity stores a title, author, genre, and ISBN (strings), publication
 
 From the repository root on Windows, run **`npm run dev`**, then open **<http://127.0.0.1:5173>** when the launcher prints the URL. One terminal runs the seed, API and Vite; there is no root install or `.env` setup.
 
+To test role changes and session revocation, stop the regular app and run `npm run dev -- --admin-demo`. This mode uses a separate local MongoDB replica on port `27029`, with its own database and volume. It preserves role changes across restarts and never modifies the regular demo's database.
+
+Sign in as an administrator and open **User sessions** (`/admin/sesiones`). Select an account to grant or remove administrator access or revoke one active session. An actual role change signs the selected account out of existing sessions. All administrators have the same permissions, and the server refuses a change that would leave no administrator able to sign in again. These actions require a MongoDB deployment that supports transactions; the regular demo can still list users and sessions. Better Auth Dash keeps its monitoring endpoints; access changes run only through Biblioteca, and unlinking sign-in methods is disabled.
+
 ### First run
 
 You need Node.js 22.13+ on the 22.x line or Node.js 24+, npm, and running Docker Desktop with Linux containers. The Docker CLI must be on `PATH`, and the Desktop Linux engine must already have the `mongo:8.0` image. The launcher never pulls images or installs packages.
@@ -45,7 +49,7 @@ Press **Ctrl+C** in the launcher terminal to stop its API and UI. MongoDB is lef
 | Existing `biblioteca-demo` | Reused only if it matches the running, auto-removing `mongo:8.0` demo with both data directories on tmpfs. **Stopping that container or restarting Docker loses its data.** The launcher does not stop or migrate it. |
 | No existing demo | Creates `biblioteca-demo-local` and a labeled local volume, `biblioteca-demo-data`. Books and accounts survive an app or container restart as long as the volume is retained. Returning runs reuse the checked resources. |
 
-The demo always uses database `biblioteca_demo` on `127.0.0.1:27028`, the API on `127.0.0.1:3000`, and Vite on `127.0.0.1:5173`. It uses the local Desktop Linux named pipe, not Atlas, another Docker context, GitHub OAuth or hosted auth services.
+The regular demo uses database `biblioteca_demo` on `127.0.0.1:27028`. Both demos run the API on `127.0.0.1:3000` and Vite on `127.0.0.1:5173`. They use the local Desktop Linux named pipe, not Atlas, another Docker context, GitHub OAuth or hosted auth services.
 
 **If startup refuses:** check that Docker Desktop is running, the image is cached, and `DOCKER_HOST` is unset. An occupied app port may mean the demo is already open. Stop only a process you recognize. An unexpected container, mount, volume attachment or port mapping is a conflict, not a request to delete data; the launcher will not repair or remove it.
 

@@ -100,6 +100,58 @@ test('never targets a remote engine or inherits application credentials', () => 
   assert.match(env.MONGODB_URI, /^mongodb:\/\/127\.0\.0\.1:27028\/biblioteca_demo\?directConnection=true$/);
 });
 
+test('admin demo selects its own loopback database and replica configuration', () => {
+  const env = demoEnvironment({ MONGODB_URI: 'remote' }, true);
+  assert.equal(env.MONGODB_URI, 'mongodb://127.0.0.1:27029/biblioteca_admin_demo?directConnection=true&replicaSet=biblioteca-admin');
+});
+
+test('admin demo only starts and initializes its dedicated owned MongoDB', async () => {
+  const name = 'biblioteca-admin-demo-local';
+  const disk = 'biblioteca-admin-demo-data';
+  const port = '127.0.0.1:27029:27017/tcp';
+  const ports = { '27017/tcp': [{ HostIp: '127.0.0.1', HostPort: '27029' }] };
+  const cmd = ['--replSet', 'biblioteca-admin', '--bind_ip_all'];
+  const calls = [];
+  let started = false, exists = false, ownedDisk = false, initialized = false;
+  const docker = (...args) => {
+    calls.push(args);
+    const [kind, action] = args;
+    if (kind === 'info') return 'linux';
+    if (kind === 'image') return image;
+    if (kind === 'container' && action === 'ls') {
+      assert.ok([`name=^/${name}$`, `volume=${disk}`].includes(args.at(-1)));
+      return exists ? id : '';
+    }
+    if (kind === 'volume' && action === 'ls') return ownedDisk ? disk : '';
+    if (kind === 'volume' && action === 'create') { ownedDisk = true; return disk; }
+    if (kind === 'volume' && action === 'inspect' && args.at(-1) === disk) {
+      return JSON.stringify({ name: disk, driver: 'local', scope: 'local', options: null, labels: label });
+    }
+    if (kind === 'container' && action === 'create') {
+      assert.ok(args.includes('--pull=never')); assert.ok(args.includes(port));
+      assert.deepEqual(args.slice(-3), cmd); exists = true; return id;
+    }
+    if (kind === 'container' && action === 'start') { started = true; return id; }
+    if (kind === 'container' && action === 'inspect') return JSON.stringify({
+      ...container(persistent), name: `/${name}`, cmd, status: started ? 'running' : 'created', bindings: ports,
+      ports: started ? ports : {}, mounts: [{ Type: 'volume', Name: disk, Driver: 'local', Destination: '/data/db', RW: true }],
+    });
+    if (kind === 'exec' && action === id) {
+      if (args.at(-1).includes('rs.initiate')) { initialized = true; return ''; }
+      return initialized ? 'ready' : 'uninitialized';
+    }
+    assert.fail(`Unexpected Docker command ${args.join(' ')}`);
+  };
+  const checkedPorts = [];
+  const free = async p => { checkedPorts.push(p); };
+  const verify = await prepareMongo(docker, free, { transactional: true });
+  assert.equal(initialized, true);
+  assert.ok(checkedPorts.includes(27029) && !checkedPorts.includes(27028));
+  verify();
+  await prepareMongo(docker, free, { transactional: true });
+  assert.equal(calls.filter(args => args.at(-1).includes('rs.initiate')).length, 1);
+});
+
 test('only owned children are stopped on cancellation or service failure', async () => {
   for (const cancel of [true, false]) {
     const control = new AbortController(), events = [];

@@ -2,8 +2,11 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Sessions } from "./Sessions";
 
-const api = vi.hoisted(() => ({ listUsers: vi.fn(), listUserSessions: vi.fn() }));
+const api = vi.hoisted(() => ({
+  listUsers: vi.fn(), listUserSessions: vi.fn(), changeRole: vi.fn(), revokeSession: vi.fn(), refreshSession: vi.fn(),
+}));
 vi.mock("../lib/auth-client", () => ({ adminClient: api }));
+vi.mock("../lib/admin-access", () => ({ adminAccess: api }));
 
 const alice = { id: "alice", name: "Alice", email: "alice@example.invalid", role: "admin" };
 const bob = { id: "bob", name: "Bob", email: "bob@example.invalid", role: "user" };
@@ -79,4 +82,36 @@ test("distinguishes wrapped user and session errors from empty results", async (
   fireEvent.click(await screen.findByRole("button", { name: "View sessions for Alice" }));
   expect((await screen.findByRole("alert")).textContent).toContain("Could not load sessions.");
   expect(screen.queryByText("No active sessions.")).toBeNull();
+});
+
+test("confirms granting and removing admin access and displays a last-admin rejection", async () => {
+  api.changeRole.mockResolvedValueOnce(success({ changed: true, role: "admin" }))
+    .mockResolvedValueOnce({ data: null, error: { status: 409 } });
+  api.listUsers.mockResolvedValueOnce(success({ users: [alice, bob], total: 2 }))
+    .mockResolvedValue(success({ users: [alice, { ...bob, role: "admin" }], total: 2 }));
+  render(<Sessions />);
+  fireEvent.click(await screen.findByRole("button", { name: "View sessions for Bob" }));
+  fireEvent.click(screen.getByRole("button", { name: "Grant administrator" }));
+  expect(api.changeRole).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+  expect(await screen.findByRole("row", { name: /Bob bob@example.invalid admin/ })).toBeDefined();
+  expect(api.changeRole).toHaveBeenNthCalledWith(1, { userId: bob.id, role: "admin" });
+  fireEvent.click(screen.getByRole("button", { name: "Remove administrator" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("At least one administrator");
+  expect(api.changeRole).toHaveBeenNthCalledWith(2, { userId: bob.id, role: "user" });
+  expect(screen.getByRole("row", { name: /Bob bob@example.invalid admin/ })).toBeDefined();
+});
+
+test("revokes only the selected session by ID, then refreshes that account", async () => {
+  api.listUserSessions.mockResolvedValueOnce(success({ sessions: [{ id: "one", expiresAt: expires }] }))
+    .mockResolvedValue(success({ sessions: [] }));
+  api.revokeSession.mockResolvedValue(success({ success: true }));
+  render(<Sessions />);
+  fireEvent.click(await screen.findByRole("button", { name: "View sessions for Bob" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Revoke session/ }));
+  expect(api.revokeSession).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+  expect(await screen.findByText("No active sessions.")).toBeDefined();
+  expect(api.revokeSession).toHaveBeenCalledExactlyOnceWith({ userId: bob.id, sessionId: "one" });
 });

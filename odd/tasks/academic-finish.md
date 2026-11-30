@@ -3,6 +3,8 @@
 Individual submission. `Book` is the only domain model. This is the shared roadmap; the root README remains the submission guide.
 Branch: `feat/academic-finish`. First delivery: roadmap plus STEP-13 (forecast: under 400 authored changed lines; strategy: ask-on-risk). Runner: Vitest via npm. Later steps are separate reviewable units.
 
+**STEP-18 integration:** The rebuilt draft chain reviews the directory, isolated demo, guarded API, and panel separately. Integrate the four child PRs from the panel back toward this tracker before merging the tracker into `main`.
+
 ## Specs
 
 1. **S1 — Scope and budget.** “Soy yo solo como integrante, asi que no hace falta añadir otro” and “pero acordate que esto tiene que ser gratis, no quiero poner ni un peso”. Keep the professor-approved individual scope, the current React/Vite and Express/TypeScript applications, MongoDB, and Render. Use only $0 tiers; no paid trial, paid fallback, or automatic upgrade. Recheck quotas and account tiers before enabling each hosted integration.

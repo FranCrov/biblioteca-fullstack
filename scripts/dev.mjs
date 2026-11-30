@@ -182,11 +182,12 @@ const uiCode = `import {createServer} from 'vite';
   process.once('disconnect', async () => { await ui.close(); process.exit(0); });
   await ui.listen(); process.send('ready');`;
 
-function startChild(role, backendEnv) {
+function startChild(role, backendEnv, transactional) {
   const ui = role === 'ui', seed = role === 'seed';
   const env = ui ? systemEnv(process.env) : { ...backendEnv };
   if (seed) Object.assign(env, { ADMIN_EMAIL: 'admin@biblioteca.test', ADMIN_PASSWORD: 'BibliotecaDemo-Admin!',
     USER_EMAIL: 'user@biblioteca.test', USER_PASSWORD: 'BibliotecaDemo-User!' });
+  if (seed && transactional) env.BIBLIOTECA_DEMO_PRESERVE_ROLES = '1';
   const args = ui ? [] : ['--import', 'tsx'];
   const code = ui ? uiCode : `${backendGuard}\nawait import('${seed ? './scripts/seed-users.ts' : './src/server.ts'}');`;
   return nodeChild([...args, '--input-type=module', '--eval', code], join(root, ui ? 'frontend' : 'backend'), env);
@@ -232,7 +233,7 @@ export async function supervise(start, verify, signal) {
 
 async function main(args) {
   if (args.length === 1 && args[0] === '--help') {
-    console.log(`Usage: npm run dev [-- --help | --admin-demo]\nStart the loopback-only Windows demo at ${origin}. Ctrl+C stops the app, not MongoDB.\n--admin-demo uses a separate local MongoDB replica at port 27029.`);
+    console.log(`Usage: npm run dev [-- --help | --admin-demo]\nStart the loopback-only Windows demo at ${origin}. Ctrl+C stops the app, not MongoDB.\n--admin-demo enables role changes and session revocation on a separate local MongoDB replica at port 27029.`);
     return;
   }
   const transactional = args.length === 1 && args[0] === '--admin-demo';
@@ -251,7 +252,7 @@ async function main(args) {
       return docker(...args);
     }, undefined, { transactional });
     const env = demoEnvironment(process.env, transactional);
-    await supervise(role => startChild(role, env), async () => {
+    await supervise(role => startChild(role, env, transactional), async () => {
       await freePort(3000); await freePort(5173); verify();
     }, control.signal);
   } finally {

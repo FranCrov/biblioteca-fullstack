@@ -50,6 +50,7 @@ async function seed() {
 
   const auth = getAuth();
   const { internalAdapter, password: verifier } = await auth.$context;
+  const preserveRoles = process.env.BIBLIOTECA_DEMO_PRESERVE_ROLES === "1";
   const existingEmails = new Set<string>();
   for (const { role, email, password } of accounts) {
     const existing = await internalAdapter.findUserByEmail(email, {
@@ -57,7 +58,7 @@ async function seed() {
     });
     if (!existing) continue;
     const currentRole = "role" in existing.user ? existing.user.role : undefined;
-    if ((currentRole ?? "user") !== role) {
+    if (!preserveRoles && (currentRole ?? "user") !== role) {
       throw new Error(
         `Existing ${role} seed address has a different role; no role was changed`,
       );

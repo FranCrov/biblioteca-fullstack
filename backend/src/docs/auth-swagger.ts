@@ -170,6 +170,20 @@ function documentAppAuth(path: string, method: string, operation: Operation): vo
     case "/admin/list-users":
       responses[200] = { description: "Paginated user accounts.", schema: object({ users: { type: "array", items: ref("User") }, total: integer, limit: integer, offset: integer }, ["users", "total"]) };
       break;
+    case "/admin/list-user-sessions":
+      responses[200] = { description: "Active sessions without bearer tokens.", schema: object({ sessions: { type: "array", items: object({ id: string, expiresAt: timestamp }, ["id", "expiresAt"]) } }, ["sessions"]) };
+      break;
+    case "/admin/change-role":
+      responses[200] = { description: "Current role. A changed role invalidates the account's existing sessions.", schema: object({ role: { type: "string", enum: ["admin", "user"] }, changed: boolean }, ["role", "changed"]) };
+      responses[404] = authError("User not found.");
+      responses[409] = authError("LAST_ADMIN: at least one administrator must be able to sign in.");
+      responses[503] = authError("MongoDB transactions are not available.");
+      break;
+    case "/admin/revoke-session-by-id":
+      responses[200] = { description: "The selected session was revoked.", schema: object({ success: boolean }, ["success"]) };
+      responses[404] = authError("No active session with that ID belongs to the selected user.");
+      responses[503] = authError("MongoDB transactions are not available.");
+      break;
   }
 }
 

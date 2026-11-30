@@ -31,7 +31,7 @@ Provider references: [Groq Free limits](https://console.groq.com/docs/rate-limit
 - [ ] T5 · S5 · planned · STEP-15 Google production verification.
 - [ ] T6 · S6 · planned · STEP-16 pagination.
 - [x] T7 · S7 · inline + previously independently verified · STEP-17 Swagger 2.0 verified locally; feature-branch chain on `feat/step-17-swagger-integration` (L15–L18). Pending merge/deploy.
-- [ ] T8 · S8 · in progress · STEP-18 session and role administration. Draft integration on `feat/step-18-integration`; the read-only directory and isolated demo are reviewed separately. Keep the tracker in draft until guarded role changes and session revocation are verified.
+- [ ] T8 · S8 · verified locally, integration pending · STEP-18 session and role administration. Guarded role changes and scoped revocation are verified (see STEP-18 L12). Review through `feat/step-18-r2-integration` and its four child slices.
 - [ ] T9 · S9 · planned · STEP-19 external covers.
 - [ ] T10 · S10 · planned · STEP-20 Groq Free agent; depends on STEP-14 and a free provider key.
 - [ ] T11 · S2 · planned · STEP-21 final delivery and oral defense.

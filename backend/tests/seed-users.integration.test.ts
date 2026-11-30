@@ -19,7 +19,7 @@ integration(
     const npm = process.env.npm_execpath;
     if (!npm) throw new Error("Run through npm run test");
     const id = randomUUID().replaceAll("-", "");
-    const uri = `mongodb://127.0.0.1:${port}/biblioteca_seed_test_${id}`;
+    const uri = `mongodb://127.0.0.1:${port}/biblioteca_seed_test_${id}?directConnection=true`;
     const client = new MongoClient(uri, { serverSelectionTimeoutMS: 4_000 });
     const db = client.db();
     const admin = "admin@biblioteca.test";
@@ -90,6 +90,18 @@ integration(
         "Existing admin seed account does not accept the configured password",
       );
       expect(await snapshot()).toEqual(before);
+
+      await db.collection("user").updateOne({ email: admin }, { $set: { role: "user" } });
+      await db.collection("user").updateOne({ email: user }, { $set: { role: "admin" } });
+      const changedRoles = await snapshot();
+      const strict = seed();
+      expect(strict.status).toBe(1);
+      const transactional = seed({ BIBLIOTECA_DEMO_PRESERVE_ROLES: "1" });
+      expect(transactional.status, transactional.stderr).toBe(0);
+      expect(await snapshot()).toEqual(changedRoles);
+      const wrongPassword = seed({ BIBLIOTECA_DEMO_PRESERVE_ROLES: "1", ADMIN_PASSWORD: "Wrong-test-password!" });
+      expect(wrongPassword.status).toBe(1);
+      expect(await snapshot()).toEqual(changedRoles);
     } finally {
       try {
         await db.dropDatabase();

@@ -6,7 +6,7 @@ import { buildSwaggerSpec } from "../src/docs/swagger.js";
 import { getAuth } from "../src/lib/auth.js";
 import { createDocsRouter } from "../src/routes/docs.routes.js";
 
-vi.mock("../src/config/db.js", () => ({ getDb: () => ({ collection: () => ({}) }) }));
+vi.mock("../src/config/db.js", () => ({ getDb: () => ({ collection: () => ({}) }), startDbSession: vi.fn() }));
 vi.mock("../src/config/env.js", () => ({
   env: {
     betterAuthUrl: "http://localhost:5173",
@@ -109,7 +109,7 @@ describe("docs routes", () => {
     const entries = Object.entries(getAuth().api).flatMap(([, endpoint]) => {
       if (!("path" in endpoint) || typeof endpoint.path !== "string" || !("options" in endpoint)) return [];
       const options = endpoint.options as { method: string | string[]; metadata?: { SERVER_ONLY?: boolean } };
-      if (options.metadata?.SERVER_ONLY) return [];
+      if (options.metadata?.SERVER_ONLY || getAuth().options.disabledPaths?.includes(endpoint.path)) return [];
       const path = `/api/auth${endpoint.path.replace(/:(\w+)/g, "{$1}")}`;
       return [options.method].flat().map((method) => `${method.toLowerCase()} ${path}`);
     });
@@ -135,6 +135,11 @@ describe("docs routes", () => {
     const listUsers = paths["/api/auth/admin/list-users"].get;
     expect(listUsers.parameters).toContainEqual(expect.objectContaining({ name: "limit", in: "query" }));
     expect(listUsers.responses[200].schema.properties.users.type).toBe("array");
+    expect(paths["/api/auth/admin/change-role"].post.responses[409]).toBeDefined();
+    expect(paths["/api/auth/admin/revoke-session-by-id"].post.responses[200]).toBeDefined();
+    expect(paths["/api/auth/admin/set-role"]).toBeUndefined();
+    expect(paths["/api/auth/dash/set-user-role"]).toBeUndefined();
+    expect(paths["/api/auth/dash/user-stats"].get).toBeDefined();
     const permission = paths["/api/auth/admin/has-permission"].post;
     expect(permission.description).toContain("Any signed-in user");
     expect(permission.responses[200].schema.properties.success.type).toBe("boolean");
@@ -148,5 +153,20 @@ describe("docs routes", () => {
     expect(response.text).toContain("/api/docs/swagger.json");
     expect(response.text).not.toContain("<script src=");
     expect(response.text).not.toContain("https://cdn");
+  });
+
+  it("keeps credential-gated Dash user monitoring without exposing access writes", async () => {
+    const origin = "http://localhost:5173";
+    for (const path of ["/dash/user", "/dash/export-users"]) {
+      const response = await getAuth().handler(new Request(`${origin}/api/auth${path}`));
+      expect(response.status, path).toBe(401);
+      expect(await response.json()).toEqual({ message: "Invalid API key" });
+    }
+    for (const path of ["/dash/set-user-role", "/dash/execute-adapter", "/dash/sessions/revoke-all"]) {
+      const response = await getAuth().handler(new Request(`${origin}/api/auth${path}`, {
+        method: "POST", headers: { origin, "content-type": "application/json" }, body: "{}",
+      }));
+      expect(response.status, path).toBe(404);
+    }
   });
 });

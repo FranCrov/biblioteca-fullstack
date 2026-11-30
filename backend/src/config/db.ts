@@ -19,3 +19,7 @@ export async function connectDB(): Promise<void> {
 export function getDb() {
   return mongoose.connection.db;
 }
+
+export function startDbSession() {
+  return mongoose.connection.startSession();
+}

@@ -13,6 +13,8 @@ The `Book` entity stores a title, author, genre, and ISBN (strings), publication
 
 From the repository root on Windows, run **`npm run dev`**, then open **<http://127.0.0.1:5173>** when the launcher prints the URL. One terminal runs the seed, API and Vite; there is no root install or `.env` setup.
 
+For local testing that needs MongoDB transactions, run `npm run dev -- --admin-demo` instead. Stop the regular app first; the browser and API ports are unchanged. This mode uses a separate local replica on port `27029`, with its own database and data volume. It does not migrate or modify the regular demo's database. This option prepares the database; it does not add role controls to the panel.
+
 ### First run
 
 You need Node.js 22.13+ on the 22.x line or Node.js 24+, npm, and running Docker Desktop with Linux containers. The Docker CLI must be on `PATH`, and the Desktop Linux engine must already have the `mongo:8.0` image. The launcher never pulls images or installs packages.

@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
 import { useSetBookCoverMutation } from "../store/api";
+import { coverFileError } from "../lib/cover-file";
 import type { Book } from "../types/book";
 import { BookCover } from "./BookCover";
 
@@ -14,8 +15,9 @@ export function BookCoverForm({ book }: { book: Book }) {
     event.preventDefault();
     if (!file || isLoading) return;
     setError(undefined);
-    if (!["image/png", "image/jpeg"].includes(file.type) || file.size === 0 || file.size > 2 * 1024 * 1024) {
-      setError("Choose a non-empty PNG or JPEG image up to 2 MiB.");
+    const invalid = coverFileError(file);
+    if (invalid) {
+      setError(invalid);
       return;
     }
     const form = event.currentTarget;

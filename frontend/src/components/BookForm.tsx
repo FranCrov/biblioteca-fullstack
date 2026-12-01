@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { bookFormSchema, type BookFormValues } from "../schemas/book.schema";
 import type { Book } from "../types/book";
@@ -9,6 +9,7 @@ type Props = {
   submitLabel: string;
   onSubmit: (values: BookFormValues) => Promise<string | undefined>;
   onCancel?: () => void;
+  coverSlot?: ReactNode;
 };
 
 function defaults(initial?: Book): BookFormValues {
@@ -22,7 +23,7 @@ function defaults(initial?: Book): BookFormValues {
   };
 }
 
-export function BookForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
+export function BookForm({ initial, submitLabel, onSubmit, onCancel, coverSlot }: Props) {
   const [serverError, setServerError] = useState<string>();
   const {
     register,
@@ -113,6 +114,7 @@ export function BookForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
           )}
         />
       </div>
+      {coverSlot}
       {serverError && <p role="alert">{serverError}</p>}
       <div className="flex flex-wrap gap-3">
         <button className="btn-primary" disabled={isSubmitting} type="submit">

@@ -5,13 +5,14 @@ Delivery: `ask-on-risk` → `feature-branch-chain`; integration tracker → cata
 ## Specs
 
 1. **S1 — Catalog display.** MongoDB stores an optional `coverUrl`, never image bytes. The card and detail show the cover or a fallback if missing or broken. The URL is not writable through ordinary book create/update requests.
-2. **S2 — Admin upload and lifecycle.** Use Supabase Storage Free only. Authenticate and authorize in the backend before parsing an upload. Validate content and bound size; do not expose provider credentials. Replacing or permanently deleting a cover must address object cleanup without risking the current cover. Archiving preserves it. Document the API and provider failure behavior.
+2. **S2 — Admin upload and lifecycle.** Use Supabase Storage Free only. Authenticate and authorize in the backend before parsing an upload. Validate content and bound size; do not expose provider credentials. Replacing or permanently deleting a cover must address object cleanup without risking the current cover. Archiving preserves it. If Storage fails during permanent deletion, the book stays archived and deletion must be retryable. Document the API and provider failure behavior.
 3. **S3 — Delivery proof.** Show upload errors and success in the admin panel. Test locally without cloud credentials. A real Supabase test and a deployed demonstration require separate authorization; no paid fallback.
 
 ## Tasks
 
 - [x] T1 · S1 · inline · Read-only cover rendering and compatible Book response; RED/GREEN in L4.
-- [ ] T2 · S2 · inline + independent verification · Storage adapter, guarded upload, and lifecycle cleanup.
+- [x] T2a · S2 · inline + independent verification · Retryable permanent deletion; RED/GREEN and independent evidence in L6.
+- [ ] T2 · S2 · inline + independent verification · Guarded upload and replacement cleanup.
 - [ ] T3 · S3 · inline · Admin upload UI and setup instructions.
 - [ ] T4 · S3 · pending · Authorized live verification.
 
@@ -21,3 +22,5 @@ Delivery: `ask-on-risk` → `feature-branch-chain`; integration tracker → cata
 - L2 — “Bueno, hagamoslo con supabase. necesitas que haga algo?” The isolated worktree starts at fetched `main`. Swagger workspace, remote publication, and deployment are out of scope.
 - L3 — “Integración única (Recommended)”. Review slices separately; land the complete feature together.
 - L4 — T1: catalog integration tests failed in the four new cases before implementation. `npm.cmd --prefix frontend run verify` passed 50 tests, including the catalog and detail with valid, absent, and broken cover URLs; typecheck, lint and build passed with the existing bundle warning. `npm.cmd --prefix backend run verify` passed 45 tests, with four opt-in tests skipped; typecheck, lint and build passed. No hosted storage or credentials involved. Rollback: revert the catalog cover component and bindings, the optional model/API field, and their tests/docs. Risk: none; this adds an optional response field and does not change write inputs or permissions.
+- L5 — “Prefiero lo que me recomendas”. Do not report permanent deletion complete until Storage confirms cleanup.
+- L6 — T2a: two focused service cases failed before implementation. `npm.cmd --prefix backend run verify` then passed 52 tests, with four opt-in tests skipped, plus typecheck, lint and build. Independent service/adapter probes with an isolated model double and fake Storage confirmed failure/retry and restore ordering; a bounded recheck passed 11 cases, including empty URLs and ambiguous provider responses. Live behavior remains unverified. Rollback: revert the deletion-specific service, adapter, model and Swagger changes together; reconcile any pending archived rows before reverting after deployment. Risk: items 1, 2, 4 (irreversible deletion, credential and object ownership boundaries, restore ordering).

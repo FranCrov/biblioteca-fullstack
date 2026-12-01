@@ -12,6 +12,8 @@ const model = vi.hoisted(() => ({
 }));
 
 vi.mock("../src/models/Book.js", () => ({ Book: model }));
+const storage = vi.hoisted(() => ({ removeCover: vi.fn() }));
+vi.mock("../src/lib/cover-storage.js", () => storage);
 
 import { ApiError } from "../src/lib/api-error.js";
 import {
@@ -159,7 +161,7 @@ describe("books service", () => {
     expect(model.findOneAndUpdate).not.toHaveBeenCalled();
     await expect(restoreBook(book._id)).resolves.toBe(restored);
     expect(model.findOneAndUpdate).toHaveBeenCalledExactlyOnceWith(
-      { _id: book._id, archivedAt: { $type: "date" } },
+      { _id: book._id, archivedAt: { $type: "date" }, coverDeletionPending: { $ne: true } },
       { $set: { archivedAt: null } },
       { returnDocument: "after" },
     );
@@ -168,12 +170,30 @@ describe("books service", () => {
     expect(model.findOneAndDelete).not.toHaveBeenCalled();
   });
 
+  it("keeps a cover deletion retryable when storage fails", async () => {
+    const pending = { ...book, archivedAt: new Date(), coverUrl: "https://covers.example/cover.png" };
+    model.findOneAndDelete.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce(pending);
+    model.findOneAndUpdate.mockResolvedValue(pending);
+    storage.removeCover.mockRejectedValueOnce(new ApiError(503, "Storage unavailable"));
+    await expect(deleteBook(book._id)).rejects.toMatchObject({ status: 503 });
+    expect(model.findOneAndDelete).toHaveBeenCalledTimes(1);
+    await expect(deleteBook(book._id)).resolves.toBeUndefined();
+    expect(storage.removeCover).toHaveBeenCalledTimes(2);
+    expect(model.findOneAndDelete).toHaveBeenLastCalledWith(expect.objectContaining({ coverDeletionPending: true, coverUrl: pending.coverUrl }));
+  });
+
+  it("does not restore a book while permanent cover deletion is pending", async () => {
+    model.findOneAndUpdate.mockResolvedValue(null);
+    model.findById.mockResolvedValue({ ...book, archivedAt: new Date(), coverDeletionPending: true });
+    await expect(restoreBook(book._id)).rejects.toMatchObject({ status: 409 });
+  });
+
   it("deletes only archived books atomically and distinguishes active from missing books", async () => {
     model.findOneAndDelete.mockResolvedValue({ ...book, archivedAt: new Date() });
     await expect(
       deleteBook("507f1f77bcf86cd799439011"),
     ).resolves.toBeUndefined();
-    expect(model.findOneAndDelete).toHaveBeenCalledWith({ _id: book._id, archivedAt: { $type: "date" } });
+    expect(model.findOneAndDelete).toHaveBeenCalledWith({ _id: book._id, archivedAt: { $type: "date" }, coverUrl: { $in: [null, ""] } });
 
     model.findOneAndDelete.mockResolvedValue(null);
     model.findById.mockResolvedValueOnce(book).mockResolvedValue(null);

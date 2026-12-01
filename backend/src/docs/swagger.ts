@@ -312,6 +312,7 @@ function addBookPaths(paths: Record<string, PathItem>): void {
         "403": errorResponse("The session user is not an admin."),
         "404": errorResponse("Book not found."),
         "409": errorResponse("The book must be archived before deletion."),
+        "503": errorResponse("Cover cleanup could not be confirmed. The book remains archived; retry deletion."),
       },
     },
   };
@@ -346,6 +347,7 @@ function addBookPaths(paths: Record<string, PathItem>): void {
         "401": errorResponse("No session cookie was supplied."),
         "403": errorResponse("The session user is not an admin."),
         "404": errorResponse("Book not found."),
+        "409": errorResponse("Permanent deletion is pending. Retry deletion instead."),
       },
     },
   };

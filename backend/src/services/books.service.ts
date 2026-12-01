@@ -1,6 +1,7 @@
 import { Types } from "mongoose";
 import { Book } from "../models/Book.js";
 import { ApiError } from "../lib/api-error.js";
+import { removeCover } from "../lib/cover-storage.js";
 import { escapeRegex } from "../lib/escape-regex.js";
 import { isDuplicateKeyError } from "../lib/is-duplicate-key-error.js";
 import type {
@@ -106,18 +107,33 @@ export async function archiveBook(id: string): Promise<BookDocument> {
 export async function restoreBook(id: string): Promise<BookDocument> {
   validateId(id);
   const book = await Book.findOneAndUpdate(
-    { _id: id, archivedAt: { $type: "date" } },
+    { _id: id, archivedAt: { $type: "date" }, coverDeletionPending: { $ne: true } },
     { $set: { archivedAt: null } },
     { returnDocument: "after" },
   ) ?? await Book.findById(id);
   if (!book) throw new ApiError(404, "Book not found");
+  if (book.coverDeletionPending) throw new ApiError(409, "Permanent deletion is pending. Retry deletion instead.");
   return book;
 }
 
 export async function deleteBook(id: string): Promise<void> {
   validateId(id);
-  const deleted = await Book.findOneAndDelete({ _id: id, archivedAt: { $type: "date" } });
+  const archived = { _id: id, archivedAt: { $type: "date" as const } };
+  const deleted = await Book.findOneAndDelete({ ...archived, coverUrl: { $in: [null, ""] } });
   if (deleted) return;
-  if (!await Book.findById(id)) throw new ApiError(404, "Book not found");
-  throw new ApiError(409, "Archive the book before deleting it");
+
+  // Persist intent before making the external call; restore cannot race it.
+  const pending = await Book.findOneAndUpdate(
+    { ...archived, coverUrl: { $type: "string" } },
+    { $set: { coverDeletionPending: true } },
+    { returnDocument: "after" },
+  );
+  if (!pending?.coverUrl) {
+    if (!await Book.findById(id)) throw new ApiError(404, "Book not found");
+    throw new ApiError(409, "Archive the book before deleting it");
+  }
+  await removeCover(pending.coverUrl, String(pending._id));
+  if (!await Book.findOneAndDelete({ ...archived, coverDeletionPending: true, coverUrl: pending.coverUrl })) {
+    throw new ApiError(404, "Book not found");
+  }
 }

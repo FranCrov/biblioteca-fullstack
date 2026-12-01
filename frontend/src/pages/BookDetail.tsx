@@ -1,6 +1,7 @@
 import { skipToken } from "@reduxjs/toolkit/query";
 import { Link, useParams } from "react-router-dom";
 import { Availability } from "../components/BookCard";
+import { BookCover } from "../components/BookCover";
 import { useGetBookByIdQuery } from "../store/api";
 
 export function BookDetail() {
@@ -43,7 +44,7 @@ export function BookDetail() {
             </>
           )}
         </div>
-        <div className="hidden h-40 w-32 self-start rounded-lg bg-gradient-to-br from-accent/20 via-gold/20 to-accent/5 md:block" />
+        {book && <BookCover book={book} />}
       </div>
     </>
   );

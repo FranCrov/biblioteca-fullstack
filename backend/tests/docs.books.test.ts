@@ -19,6 +19,7 @@ it("publishes every book operation, including archive-before-delete and restore"
     "patch /api/v1/books/{id}/restore",
     "post /api/v1/books",
     "put /api/v1/books/{id}",
+    "put /api/v1/books/{id}/cover",
   ]);
   expect(definitions.BookInput.required).not.toContain("available");
   expect(definitions.BookInput.properties.available.default).toBe(true);

@@ -10,6 +10,7 @@ export type BookInput = {
 export type Book = BookInput & {
   id: string;
   archivedAt?: string | null;
+  coverUrl?: string;
   addedAt: string;
   createdAt: string;
   updatedAt: string;

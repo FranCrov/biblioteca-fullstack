@@ -1,5 +1,6 @@
 import type { RequestHandler } from "express";
 import * as books from "../services/books.service.js";
+import { readCoverImage } from "../lib/cover-image.js";
 
 export const list: RequestHandler = async (_req, res) => {
   res.json(await books.listBooks(res.locals.validatedQuery));
@@ -25,4 +26,8 @@ export const restore: RequestHandler = async (req, res) => {
 export const remove: RequestHandler = async (req, res) => {
   await books.deleteBook(String(req.params.id));
   res.status(204).end();
+};
+export const cover: RequestHandler = async (req, res) => {
+  const image = readCoverImage(req.body, req.is(["image/png", "image/jpeg"]) || false);
+  res.json(await books.setBookCover(String(req.params.id), image));
 };

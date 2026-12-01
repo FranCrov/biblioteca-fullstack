@@ -18,7 +18,12 @@ app.all("/api/auth/*splat", (req, res, next) => {
   }
 });
 
-app.use(express.json());
+const parseJson = express.json();
+app.use((req, res, next) => {
+  // Cover uploads authorize in the route before parsing any request body.
+  if (req.method === "PUT" && /^\/api\/v1\/books\/[^/]+\/cover\/?$/i.test(req.path)) return next();
+  return parseJson(req, res, next);
+});
 
 app.get("/health", (_req, res) => {
   res.status(200).json({ status: "ok" });

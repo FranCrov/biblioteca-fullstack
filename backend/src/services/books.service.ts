@@ -1,6 +1,8 @@
 import { Types } from "mongoose";
 import { Book } from "../models/Book.js";
 import { ApiError } from "../lib/api-error.js";
+import { removeCover, uploadCover } from "../lib/cover-storage.js";
+import type { CoverImage } from "../lib/cover-image.js";
 import { escapeRegex } from "../lib/escape-regex.js";
 import { isDuplicateKeyError } from "../lib/is-duplicate-key-error.js";
 import type {
@@ -106,18 +108,71 @@ export async function archiveBook(id: string): Promise<BookDocument> {
 export async function restoreBook(id: string): Promise<BookDocument> {
   validateId(id);
   const book = await Book.findOneAndUpdate(
-    { _id: id, archivedAt: { $type: "date" } },
+    { _id: id, archivedAt: { $type: "date" }, coverDeletionPending: { $ne: true } },
     { $set: { archivedAt: null } },
     { returnDocument: "after" },
   ) ?? await Book.findById(id);
   if (!book) throw new ApiError(404, "Book not found");
+  if (book.coverDeletionPending) throw new ApiError(409, "Permanent deletion is pending. Retry deletion instead.");
   return book;
+}
+
+async function cleanRetiredCover(id: string, coverUrl: string): Promise<void> {
+  await removeCover(coverUrl, id);
+  await Book.updateOne({ _id: id, retiredCoverUrl: coverUrl }, { $unset: { retiredCoverUrl: 1 } });
+}
+
+export async function setBookCover(id: string, image: CoverImage): Promise<BookDocument> {
+  validateId(id);
+  const current = await Book.findById(id);
+  if (!current) throw new ApiError(404, "Book not found");
+  if (current.archivedAt || current.coverDeletionPending) throw new ApiError(409, "Restore the book before uploading a cover.");
+  const bookId = String(current._id);
+  if (current.retiredCoverUrl) await cleanRetiredCover(bookId, current.retiredCoverUrl);
+
+  const coverUrl = await uploadCover(bookId, image);
+  const patch = current.coverUrl ? { coverUrl, retiredCoverUrl: current.coverUrl } : { coverUrl };
+  let updated;
+  try {
+    updated = await Book.findOneAndUpdate(
+      { _id: id, archivedAt: null, coverDeletionPending: { $ne: true }, coverUrl: current.coverUrl ?? null, retiredCoverUrl: null },
+      { $set: patch },
+      { returnDocument: "after" },
+    );
+  } catch (error) {
+    // A failed database response does not prove the write failed. Never delete a possibly current cover.
+    console.warn("Unconfirmed book cover update", { bookId, coverUrl });
+    throw error;
+  }
+  if (!updated) {
+    await removeCover(coverUrl, bookId).catch(() => console.warn("Unconfirmed cover conflict cleanup", { bookId, coverUrl }));
+    throw new ApiError(409, "The book changed while uploading. Refresh and try again.");
+  }
+  if (current.coverUrl) {
+    await cleanRetiredCover(bookId, current.coverUrl).catch(() => console.warn("Retired cover cleanup pending", { bookId }));
+  }
+  return updated;
 }
 
 export async function deleteBook(id: string): Promise<void> {
   validateId(id);
-  const deleted = await Book.findOneAndDelete({ _id: id, archivedAt: { $type: "date" } });
+  const archived = { _id: id, archivedAt: { $type: "date" as const } };
+  const deleted = await Book.findOneAndDelete({ ...archived, coverUrl: { $in: [null, ""] } });
   if (deleted) return;
-  if (!await Book.findById(id)) throw new ApiError(404, "Book not found");
-  throw new ApiError(409, "Archive the book before deleting it");
+
+  // Persist intent before making the external call; restore cannot race it.
+  const pending = await Book.findOneAndUpdate(
+    { ...archived, coverUrl: { $type: "string" } },
+    { $set: { coverDeletionPending: true } },
+    { returnDocument: "after" },
+  );
+  if (!pending?.coverUrl) {
+    if (!await Book.findById(id)) throw new ApiError(404, "Book not found");
+    throw new ApiError(409, "Archive the book before deleting it");
+  }
+  if (pending.retiredCoverUrl) await removeCover(pending.retiredCoverUrl, String(pending._id));
+  await removeCover(pending.coverUrl, String(pending._id));
+  if (!await Book.findOneAndDelete({ ...archived, coverDeletionPending: true, coverUrl: pending.coverUrl })) {
+    throw new ApiError(404, "Book not found");
+  }
 }

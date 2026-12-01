@@ -13,6 +13,10 @@ export const errorMiddleware: ErrorRequestHandler = (error: unknown, _req, res, 
       res.status(413).json({ success: false, error: { message: "Request body too large" } });
       return;
     }
+    if (error.type === "encoding.unsupported") {
+      res.status(415).json({ success: false, error: { message: "Unsupported content encoding" } });
+      return;
+    }
   }
   const known = error instanceof ApiError;
   const status = known ? error.status : 500;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { BookForm } from "../components/BookForm";
+import { BookCoverForm } from "../components/BookCoverForm";
 import { ConfirmBookAction, type BookAction } from "../components/ConfirmBookAction";
 import { parseBookFilters, type BookFormValues } from "../schemas/book.schema";
 import {
@@ -220,6 +221,7 @@ export function Admin() {
                     setCreating(false);
                   }}
                 />
+                {editing && !editing.archivedAt && <BookCoverForm key={editing.id} book={editing} />}
               </div>
             </>
           ) : (

@@ -164,6 +164,7 @@ function definitions(): Record<string, Schema> {
         isbn: { type: "string" },
         available: { type: "boolean" },
         archivedAt: { type: "string", format: "date-time", description: "Present only for archived books." },
+        coverUrl: { type: "string", format: "uri", description: "Read-only public cover image URL, when present." },
         addedAt: { type: "string", format: "date-time" },
         createdAt: { type: "string", format: "date-time" },
         updatedAt: { type: "string", format: "date-time" },

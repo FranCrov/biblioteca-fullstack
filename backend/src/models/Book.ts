@@ -8,6 +8,7 @@ export interface BookDocument extends Document {
   isbn: string;
   available: boolean;
   archivedAt: Date | null;
+  coverUrl?: string;
   addedAt: Date;
 }
 
@@ -48,6 +49,7 @@ const bookSchema = new Schema<BookDocument>(
     },
     available: { type: Boolean, default: true, required: true },
     archivedAt: { type: Date, default: null },
+    coverUrl: { type: String },
     addedAt: { type: Date, default: Date.now, required: true },
   },
   {

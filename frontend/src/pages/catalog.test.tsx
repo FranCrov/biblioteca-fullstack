@@ -34,13 +34,14 @@ afterEach(() => {
   api.defaults.adapter = adapter;
 });
 
-function openCatalog(path: string, catalogEmpty = false) {
+function openCatalog(path: string, catalogEmpty = false, coverUrl?: string) {
+  const responseBook = { ...book, coverUrl };
   const calls: string[] = [];
   api.defaults.adapter = async (config) => {
     const url = api.getUri(config);
     calls.push(url);
     const response = { config, headers: {}, status: 200, statusText: "OK" };
-    if (config.url === "/books/sample") return { ...response, data: book };
+    if (config.url === "/books/sample") return { ...response, data: responseBook };
     if (config.url !== "/books") {
       const missing: AxiosResponse = {
         ...response,
@@ -55,7 +56,7 @@ function openCatalog(path: string, catalogEmpty = false) {
     return {
       ...response,
       data: {
-        data: empty ? [] : [book],
+        data: empty ? [] : [responseBook],
         meta: {
           page,
           limit: 5,
@@ -77,6 +78,21 @@ function openCatalog(path: string, catalogEmpty = false) {
   );
   return { calls, router };
 }
+
+test.each(["/", "/books/sample"])("renders the cover at %s", async (path) => {
+  const url = "https://covers.example/book.png";
+  openCatalog(path, false, url);
+  const cover = await screen.findByRole("img", { name: "Cover of One Good Book" });
+  expect(cover.getAttribute("src")).toBe(url);
+  fireEvent.error(cover);
+  expect(screen.queryByRole("img", { name: "Cover of One Good Book" })).toBeNull();
+  expect(screen.getByText("No cover available")).toBeTruthy();
+});
+
+test.each(["/", "/books/sample"])("falls back for a book without a cover at %s", async (path) => {
+  openCatalog(path);
+  expect(await screen.findByText("No cover available")).toBeTruthy();
+});
 
 test("loads URL filters, sends searches and follows pagination without losing filters", async () => {
   const { calls, router } = openCatalog("/?search=first&limit=5");

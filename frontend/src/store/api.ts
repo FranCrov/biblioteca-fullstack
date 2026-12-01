@@ -6,7 +6,7 @@ import type { Book, BookInput, BookList } from "../types/book";
 
 type ApiRequest = Pick<
   AxiosRequestConfig,
-  "url" | "method" | "params" | "data"
+  "url" | "method" | "params" | "data" | "headers"
 >;
 type ApiError = { status: number | "FETCH_ERROR"; message: string };
 
@@ -70,6 +70,13 @@ export const booksApi = libraryApi.injectEndpoints({
       }),
       invalidatesTags: (_result, error) => (error ? [] : ["Books"]),
     }),
+    setBookCover: build.mutation<Book, { id: string; file: File }>({
+      query: ({ id, file }) => ({
+        url: `/books/${encodeURIComponent(id)}/cover`, method: "PUT", data: file,
+        headers: { "Content-Type": file.type },
+      }),
+      invalidatesTags: (_result, error) => (error ? [] : ["Books"]),
+    }),
     archiveBook: build.mutation<Book, string>({
       query: (id) => ({ url: `/books/${encodeURIComponent(id)}/archive`, method: "PATCH" }),
       invalidatesTags: (_result, error) => (error ? [] : ["Books"]),
@@ -94,6 +101,7 @@ export const {
   useGetBookByIdQuery,
   useCreateBookMutation,
   useUpdateBookMutation,
+  useSetBookCoverMutation,
   useArchiveBookMutation,
   useRestoreBookMutation,
   useDeleteBookMutation,

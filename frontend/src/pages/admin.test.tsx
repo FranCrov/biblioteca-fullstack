@@ -12,11 +12,14 @@ const api = vi.hoisted(() => ({
   remove: vi.fn(),
 }));
 
+const setCover = vi.hoisted(() => vi.fn());
+
 vi.mock("../store/api", () => ({
   useGetBooksQuery: () => api.getBooks(),
   useGetAdminBooksQuery: (filters: { page: number; limit: number }) => api.getBooks(filters),
   useCreateBookMutation: () => [api.create],
   useUpdateBookMutation: () => [api.update],
+  useSetBookCoverMutation: () => [setCover, { isLoading: false }],
   useArchiveBookMutation: () => [api.archive],
   useDeleteBookMutation: () => [api.remove],
   useRestoreBookMutation: () => [api.restore],
@@ -161,6 +164,19 @@ test("translates a duplicate ISBN into a readable error", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe(
     "A book with that ISBN already exists.",
   );
+});
+
+test("keeps the selected file available to retry when cover upload fails", async () => {
+  setCover.mockResolvedValueOnce({ error: { status: 503, message: "Storage unavailable" } });
+  open([book]);
+  fireEvent.click(screen.getByRole("button", { name: /^Edit/ }));
+  const file = new File(["image bytes"], "cover.png", { type: "image/png" });
+  fireEvent.change(screen.getByLabelText(/Cover image/), { target: { files: [file] } });
+  const upload = screen.getByRole("button", { name: "Upload cover" });
+  fireEvent.click(upload);
+  expect(await screen.findByText("Storage unavailable")).toBeTruthy();
+  expect(setCover).toHaveBeenCalledWith({ id: book.id, file });
+  expect((upload as HTMLButtonElement).disabled).toBe(false);
 });
 
 test("edits an existing title", async () => {

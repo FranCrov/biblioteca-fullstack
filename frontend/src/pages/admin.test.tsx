@@ -53,6 +53,7 @@ function renderAdmin(initialEntry = "/admin") {
   api.archive.mockResolvedValue({ data: archivedBook });
   api.restore.mockResolvedValue({ data: book });
   api.remove.mockResolvedValue({ data: undefined });
+  setCover.mockResolvedValue({ data: book });
   const router = createMemoryRouter([{ path: "/admin", element: <Admin /> }], {
     initialEntries: [initialEntry],
   });
@@ -152,6 +153,56 @@ test("shows an empty shelf and creates a book from the admin desk", async () => 
     isbn: "9781234567890",
     available: true,
   });
+});
+
+const createCoverLabel = "Cover image (optional, PNG or JPEG, up to 2 MiB)";
+
+function selectCreateCover(file: File) {
+  fireEvent.change(screen.getByLabelText(createCoverLabel), { target: { files: [file] } });
+}
+
+test("uploads the selected cover for a book created from the admin desk", async () => {
+  open();
+  fireEvent.click(screen.getByRole("button", { name: "Add book" }));
+  fillBook("Book With Cover");
+  const file = new File(["image bytes"], "cover.png", { type: "image/png" });
+  selectCreateCover(file);
+  fireEvent.submit(screen.getByRole("form", { name: "Add book" }));
+
+  await waitFor(() => expect(setCover).toHaveBeenCalledExactlyOnceWith({ id: book.id, file }));
+  expect(api.create).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("form", { name: "Add book" })).toBeNull();
+});
+
+test("rejects an invalid cover before creating the book", async () => {
+  open();
+  fireEvent.click(screen.getByRole("button", { name: "Add book" }));
+  fillBook("Book With Notes");
+  selectCreateCover(new File(["plain"], "notes.txt", { type: "text/plain" }));
+  fireEvent.submit(screen.getByRole("form", { name: "Add book" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Choose a non-empty PNG or JPEG image up to 2 MiB.",
+  );
+  expect(api.create).not.toHaveBeenCalled();
+  expect(setCover).not.toHaveBeenCalled();
+});
+
+test("keeps a created book editable with a retry when its cover upload fails", async () => {
+  setCover.mockResolvedValueOnce({ error: { status: 503, message: "Storage unavailable" } });
+  open();
+  fireEvent.click(screen.getByRole("button", { name: "Add book" }));
+  fillBook("Book With Failed Cover");
+  const file = new File(["image bytes"], "cover.png", { type: "image/png" });
+  selectCreateCover(file);
+  fireEvent.submit(screen.getByRole("form", { name: "Add book" }));
+
+  expect(await screen.findByText(
+    "The book was added, but its cover could not be uploaded. Retry below.",
+  )).toBeDefined();
+  expect(screen.getByRole("form", { name: "Save changes" })).toBeDefined();
+  expect(screen.getByLabelText("Cover image (PNG or JPEG, up to 2 MiB)")).toBeDefined();
+  expect(setCover).toHaveBeenCalledExactlyOnceWith({ id: book.id, file });
 });
 
 test("translates a duplicate ISBN into a readable error", async () => {

@@ -4,12 +4,14 @@ import { BookForm } from "../components/BookForm";
 import { BookCoverForm } from "../components/BookCoverForm";
 import { ConfirmBookAction, type BookAction } from "../components/ConfirmBookAction";
 import { parseBookFilters, type BookFormValues } from "../schemas/book.schema";
+import { coverFileError } from "../lib/cover-file";
 import {
   useArchiveBookMutation,
   useCreateBookMutation,
   useDeleteBookMutation,
   useGetAdminBooksQuery,
   useRestoreBookMutation,
+  useSetBookCoverMutation,
   useUpdateBookMutation,
 } from "../store/api";
 import type { Book } from "../types/book";
@@ -35,6 +37,8 @@ function errorMessage(error: unknown, fallback: string) {
 export function Admin() {
   const [editing, setEditing] = useState<Book>();
   const [creating, setCreating] = useState(false);
+  const [createCover, setCreateCover] = useState<File>();
+  const [notice, setNotice] = useState<string>();
   const [pendingAction, setPendingAction] = useState<{ book: Book; action: BookAction }>();
   const [params, setParams] = useSearchParams();
   const { page } = parseBookFilters(params);
@@ -44,6 +48,7 @@ export function Admin() {
   });
   const [createBook] = useCreateBookMutation();
   const [updateBook] = useUpdateBookMutation();
+  const [setCover] = useSetBookCoverMutation();
   const [archiveBook] = useArchiveBookMutation();
   const [restoreBook] = useRestoreBookMutation();
   const [deleteBook] = useDeleteBookMutation();
@@ -59,14 +64,28 @@ export function Admin() {
   }, [isFetching, isError, pageOutOfRange, lastPage, params, setParams]);
 
   async function save(values: BookFormValues) {
+    setNotice(undefined);
     if (editing) {
       const result = await updateBook({ id: editing.id, data: values });
       if ("error" in result) return errorMessage(result.error, "Could not update the book.");
       setEditing(undefined);
       return undefined;
     }
+    const coverError = createCover ? coverFileError(createCover) : undefined;
+    if (coverError) return coverError;
     const result = await createBook(values);
     if ("error" in result) return errorMessage(result.error, "Could not add the book.");
+    if (createCover) {
+      const upload = await setCover({ id: result.data.id, file: createCover });
+      if ("error" in upload) {
+        setCreateCover(undefined);
+        setCreating(false);
+        setEditing(result.data);
+        setNotice("The book was added, but its cover could not be uploaded. Retry below.");
+        return undefined;
+      }
+    }
+    setCreateCover(undefined);
     setCreating(false);
     return undefined;
   }
@@ -94,6 +113,8 @@ export function Admin() {
           onClick={() => {
             setEditing(undefined);
             setCreating(true);
+            setCreateCover(undefined);
+            setNotice(undefined);
           }}
           type="button"
         >
@@ -146,6 +167,8 @@ export function Admin() {
                             onClick={() => {
                               setCreating(false);
                               setEditing(book);
+                              setCreateCover(undefined);
+                              setNotice(undefined);
                             }}
                             type="button"
                           >
@@ -212,6 +235,7 @@ export function Admin() {
                 {editing ? `Edit ${editing.title}` : "Add a book"}
               </h2>
               <div className="mt-5">
+                {notice && <p className="mb-4" role="alert">{notice}</p>}
                 <BookForm
                   initial={editing}
                   submitLabel={editing ? "Save changes" : "Add book"}
@@ -219,7 +243,25 @@ export function Admin() {
                   onCancel={() => {
                     setEditing(undefined);
                     setCreating(false);
+                    setCreateCover(undefined);
+                    setNotice(undefined);
                   }}
+                  coverSlot={creating ? (
+                    <div className="grid gap-1">
+                      <label htmlFor="book-cover-create">
+                        Cover image (optional, PNG or JPEG, up to 2 MiB)
+                      </label>
+                      <input
+                        id="book-cover-create"
+                        type="file"
+                        accept="image/png,image/jpeg"
+                        onChange={(event) => setCreateCover(event.target.files?.[0])}
+                      />
+                      {createCover && (
+                        <p className="text-sm text-ink/60">Selected: {createCover.name}</p>
+                      )}
+                    </div>
+                  ) : undefined}
                 />
                 {editing && !editing.archivedAt && <BookCoverForm key={editing.id} book={editing} />}
               </div>

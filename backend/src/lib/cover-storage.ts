@@ -1,4 +1,6 @@
 import { ApiError } from "./api-error.js";
+import { randomUUID } from "node:crypto";
+import type { CoverImage } from "./cover-image.js";
 
 const bucket = "book-covers";
 
@@ -9,6 +11,26 @@ function storageConfig() {
     throw new ApiError(503, "Cover storage is not configured");
   }
   return { endpoint: `${origin}/storage/v1/object`, key };
+}
+
+export async function uploadCover(bookId: string, image: CoverImage): Promise<string> {
+  const { endpoint, key } = storageConfig();
+  const path = `${bookId}/${randomUUID()}.${image.extension}`;
+  const url = `${endpoint}/public/${bucket}/${path}`;
+  try {
+    const response = await fetch(`${endpoint}/${bucket}/${path}`, {
+      method: "POST",
+      headers: { apikey: key, "Content-Type": image.contentType, "x-upsert": "false", "Cache-Control": "max-age=60" },
+      body: new Uint8Array(image.bytes),
+      redirect: "error",
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (response.ok) return url;
+  } catch {
+    // The provider might have received the write despite a timeout.
+  }
+  await removeCover(url, bookId).catch(() => console.warn("Unconfirmed cover upload cleanup", { bookId, url }));
+  throw new ApiError(503, "Could not upload the cover. Try again.");
 }
 
 export async function removeCover(coverUrl: string, bookId: string): Promise<void> {

@@ -10,6 +10,7 @@ export interface BookDocument extends Document {
   archivedAt: Date | null;
   coverUrl?: string;
   coverDeletionPending?: boolean;
+  retiredCoverUrl?: string;
   addedAt: Date;
 }
 
@@ -52,6 +53,7 @@ const bookSchema = new Schema<BookDocument>(
     archivedAt: { type: Date, default: null },
     coverUrl: { type: String },
     coverDeletionPending: { type: Boolean },
+    retiredCoverUrl: { type: String },
     addedAt: { type: Date, default: Date.now, required: true },
   },
   {
@@ -64,6 +66,7 @@ const bookSchema = new Schema<BookDocument>(
         delete serialized._id;
         delete serialized.__v;
         delete serialized.coverDeletionPending;
+        delete serialized.retiredCoverUrl;
         return serialized;
       },
     },

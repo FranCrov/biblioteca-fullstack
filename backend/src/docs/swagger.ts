@@ -317,6 +317,28 @@ function addBookPaths(paths: Record<string, PathItem>): void {
     },
   };
 
+  paths["/api/v1/books/{id}/cover"] = {
+    put: {
+      summary: "Upload or replace a book cover",
+      description: "Requires an admin session cookie and an active book. Send raw PNG or JPEG bytes, not JSON or multipart (maximum 2 MiB).",
+      operationId: "booksSetCover",
+      tags: ["Books"],
+      consumes: ["image/png", "image/jpeg"],
+      parameters: [idParameter(), { name: "image", in: "body", required: true, schema: { type: "string", format: "binary" } }],
+      responses: {
+        "200": jsonResponse("Book with the new public cover URL.", "Book"),
+        "400": errorResponse("Invalid book id or image bytes."),
+        "401": errorResponse("No session cookie was supplied."),
+        "403": errorResponse("The session user is not an admin."),
+        "404": errorResponse("Book not found."),
+        "409": errorResponse("The book is archived or changed during the upload."),
+        "413": errorResponse("The image exceeds 2 MiB."),
+        "415": errorResponse("Unsupported image type or content encoding."),
+        "503": errorResponse("Cover storage is unavailable or not configured."),
+      },
+    },
+  };
+
   paths["/api/v1/books/{id}/archive"] = {
     patch: {
       summary: "Archive a book",

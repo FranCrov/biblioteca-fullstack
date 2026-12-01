@@ -205,6 +205,22 @@ test("keeps a created book editable with a retry when its cover upload fails", a
   expect(setCover).toHaveBeenCalledExactlyOnceWith({ id: book.id, file });
 });
 
+test("opens the file picker from the choose-cover button and shows the selected name", () => {
+  const click = vi.spyOn(HTMLInputElement.prototype, "click");
+  open([book]);
+  fireEvent.click(screen.getByRole("button", { name: "Add book" }));
+  fireEvent.click(screen.getByRole("button", { name: "Choose image" }));
+  expect(click).toHaveBeenCalledTimes(1);
+
+  selectCreateCover(new File(["image bytes"], "cover.png", { type: "image/png" }));
+  expect(screen.getByText("cover.png")).toBeDefined();
+
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: `Edit ${book.title}` }));
+  fireEvent.click(screen.getByRole("button", { name: "Choose image" }));
+  expect(click).toHaveBeenCalledTimes(2);
+});
+
 test("translates a duplicate ISBN into a readable error", async () => {
   open();
   api.create.mockResolvedValue({ error: { status: 409 } });

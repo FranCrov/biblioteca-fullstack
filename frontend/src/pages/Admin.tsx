@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { BookForm } from "../components/BookForm";
 import { BookCoverForm } from "../components/BookCoverForm";
+import { CoverPicker } from "../components/CoverPicker";
 import { ConfirmBookAction, type BookAction } from "../components/ConfirmBookAction";
 import { parseBookFilters, type BookFormValues } from "../schemas/book.schema";
 import { coverFileError } from "../lib/cover-file";
@@ -247,20 +248,11 @@ export function Admin() {
                     setNotice(undefined);
                   }}
                   coverSlot={creating ? (
-                    <div className="grid gap-1">
-                      <label htmlFor="book-cover-create">
-                        Cover image (optional, PNG or JPEG, up to 2 MiB)
-                      </label>
-                      <input
-                        id="book-cover-create"
-                        type="file"
-                        accept="image/png,image/jpeg"
-                        onChange={(event) => setCreateCover(event.target.files?.[0])}
-                      />
-                      {createCover && (
-                        <p className="text-sm text-ink/60">Selected: {createCover.name}</p>
-                      )}
-                    </div>
+                    <CoverPicker
+                      file={createCover}
+                      label="Cover image (optional, PNG or JPEG, up to 2 MiB)"
+                      onChange={setCreateCover}
+                    />
                   ) : undefined}
                 />
                 {editing && !editing.archivedAt && <BookCoverForm key={editing.id} book={editing} />}

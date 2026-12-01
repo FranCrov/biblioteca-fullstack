@@ -1,11 +1,11 @@
-import { useId, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useSetBookCoverMutation } from "../store/api";
 import { coverFileError } from "../lib/cover-file";
 import type { Book } from "../types/book";
 import { BookCover } from "./BookCover";
+import { CoverPicker } from "./CoverPicker";
 
 export function BookCoverForm({ book }: { book: Book }) {
-  const inputId = useId();
   const [file, setFile] = useState<File>();
   const [error, setError] = useState<string>();
   const [savedBook, setSavedBook] = useState<Book>();
@@ -34,9 +34,11 @@ export function BookCoverForm({ book }: { book: Book }) {
   return (
     <form aria-label="Book cover" className="mt-6 grid gap-3 border-t border-ink/10 pt-4" onSubmit={submit}>
       <BookCover book={savedBook ?? book} />
-      <label htmlFor={inputId}>Cover image (PNG or JPEG, up to 2 MiB)</label>
-      <input id={inputId} type="file" accept="image/png,image/jpeg" disabled={isLoading}
-        onChange={(event) => { setFile(event.target.files?.[0]); setError(undefined); }} />
+      <CoverPicker
+        file={file}
+        label="Cover image (PNG or JPEG, up to 2 MiB)"
+        onChange={(next) => { setFile(next); setError(undefined); }}
+      />
       <button className="btn-secondary w-fit" type="submit" disabled={!file || isLoading}>
         {isLoading ? "Uploading…" : "Upload cover"}
       </button>

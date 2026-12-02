@@ -378,6 +378,62 @@ function addBookPaths(paths: Record<string, PathItem>): void {
 export function buildSwaggerSpec(auth: AuthLike = { api: {} }): SwaggerSpec {
   const paths: Record<string, PathItem> = {};
   addBookPaths(paths);
+  paths["/api/v1/catalog-chat"] = {
+    post: {
+      summary: "Ask about the public catalog",
+      description: "Requires a Better Auth session cookie. Both roles can search. Administrators may receive a proposal; this endpoint never writes books.",
+      operationId: "catalogChat",
+      tags: ["Books"],
+      parameters: [{ name: "question", in: "body", required: true, schema: {
+        type: "object", required: ["prompt"], additionalProperties: false,
+        properties: {
+          prompt: { type: "string", description: "1–1000 characters after trimming." },
+          history: { type: "array", description: "Up to four prior turns.", items: {
+            type: "object", required: ["prompt", "text"], additionalProperties: false,
+            properties: { prompt: { type: "string", maxLength: 1000 }, text: { type: "string", maxLength: 2000 } },
+          } },
+        },
+      } }],
+      responses: {
+        "200": { description: "Answer (Cache-Control: no-store).", schema: {
+          type: "object", required: ["text"], properties: {
+            text: { type: "string" },
+            proposal: { type: "object", required: ["id", "action", "details"], properties: {
+              id: { type: "string", format: "uuid" }, action: { type: "string", enum: ["create", "archive"] }, details: { type: "object" },
+            } },
+          },
+        } },
+        "400": errorResponse("Invalid JSON or prompt."),
+        "401": errorResponse("No valid session cookie."),
+        "413": errorResponse("Request body too large."),
+        "429": errorResponse("Local usage limit or Groq quota reached."),
+        "503": errorResponse("Chat is not configured or temporarily unavailable."),
+      },
+    },
+  };
+  paths["/api/v1/catalog-chat/proposals/{id}"] = {
+    post: {
+      summary: "Confirm or cancel a catalog proposal",
+      description: "Requires the originating administrator's current Better Auth session. A proposal expires after two minutes and is consumed once, even if a confirmed write fails.",
+      operationId: "resolveCatalogProposal",
+      tags: ["Books"],
+      parameters: [
+        { name: "id", in: "path", required: true, type: "string", format: "uuid" },
+        { name: "decision", in: "body", required: true, schema: {
+          type: "object", required: ["confirm"], additionalProperties: false, properties: { confirm: { type: "boolean" } },
+        } },
+      ],
+      responses: {
+        "204": { description: "Applied or canceled (Cache-Control: no-store)." },
+        "400": errorResponse("Invalid proposal ID or decision."),
+        "401": errorResponse("No valid session cookie."),
+        "403": errorResponse("Administrator role required."),
+        "404": errorResponse("Proposal unavailable, expired, already consumed, or belongs to another user."),
+        "409": errorResponse("The book changed or the ISBN already exists."),
+        "413": errorResponse("Request body too large."),
+      },
+    },
+  };
   addAuthPaths(paths, auth);
 
   return {

@@ -12,6 +12,7 @@ export interface BookDocument extends Document {
   coverDeletionPending?: boolean;
   retiredCoverUrl?: string;
   addedAt: Date;
+  updatedAt?: Date;
 }
 
 const bookSchema = new Schema<BookDocument>(

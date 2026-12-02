@@ -86,7 +86,7 @@ For authenticated application requests, sign in on the configured application or
 
 ## Catalog chat (STEP-20)
 
-Sign in as a reader or administrator, then open **Catalog chat**. Ask `¿Está disponible Ficciones?` to search the public catalog. Administrators can also request a new book or an archive. Review the exact book details and choose **Confirm** or **Cancel** within two minutes. The chat cannot permanently delete books.
+Sign in as a reader or administrator, then select the reading robot in the bottom-left corner to open **Catalog chat** without leaving the page. Ask `¿Está disponible Ficciones?` to search the public catalog. Administrators can also request a new book or an archive. Review the exact book details and choose **Confirm** or **Cancel** within two minutes. The chat cannot permanently delete books.
 
 - The backend needs Node.js 22 or newer and an optional server-only `GROQ_API_KEY` from a verified Groq Free account. Never put the key in the frontend or commit it. Without a key the chat returns `503`; the catalog remains available. The only configured model is `openai/gpt-oss-120b`; there is no paid fallback. Verify model availability and the account tier before enabling it.
 - Questions, up to four prior turns, and limited public catalog results go to Groq. Do not include personal data in chat. Applications that enable chat should use a single backend instance: proposals and usage counters are in memory and reset on restart. Each instance allows 3 questions per user per minute, 8 total per minute, 100 per UTC day, and 2 simultaneous generations. These are application limits, not billing guarantees; do not enable a paid Groq account for this demo.

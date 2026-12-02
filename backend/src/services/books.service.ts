@@ -29,9 +29,11 @@ function translateDuplicateError(error: unknown): never {
 export async function listBooks(
   query: ListBooksQuery,
   visibility: "active" | "all" = "active",
+  exactIsbn?: string,
 ): Promise<PaginatedResult<BookDocument>> {
   // Mongo also handles existing books that do not yet have an archive field.
   const filter: Record<string, unknown> = visibility === "active" ? { archivedAt: null } : {};
+  if (exactIsbn) filter.isbn = exactIsbn;
 
   if (query.available !== undefined) filter.available = query.available;
   if (query.genre) filter.genre = query.genre;
@@ -94,15 +96,17 @@ export async function updateBook(
   }
 }
 
-export async function archiveBook(id: string): Promise<BookDocument> {
+export async function archiveBook(id: string, expectedUpdatedAt?: Date): Promise<BookDocument> {
   validateId(id);
   const book = await Book.findOneAndUpdate(
-    { _id: id, archivedAt: null },
+    { _id: id, archivedAt: null, ...(expectedUpdatedAt && { updatedAt: expectedUpdatedAt }) },
     { $set: { archivedAt: new Date() } },
     { new: true },
-  ) ?? await Book.findById(id);
-  if (!book) throw new ApiError(404, "Book not found");
-  return book;
+  );
+  if (!book && expectedUpdatedAt) throw new ApiError(409, "The book changed. Request a new proposal.");
+  const current = book ?? await Book.findById(id);
+  if (!current) throw new ApiError(404, "Book not found");
+  return current;
 }
 
 export async function restoreBook(id: string): Promise<BookDocument> {

@@ -46,6 +46,7 @@ export function Layout() {
             !error &&
             (user ? (
               <>
+                <Link to="/catalog-chat" className={navLink}>Catalog chat</Link>
                 <Link to="/profile" className={navLink}>
                   Profile
                 </Link>

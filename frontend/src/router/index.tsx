@@ -3,6 +3,7 @@ import { Layout } from "../layouts/Layout";
 import { Admin } from "../pages/Admin";
 import { AuthForm } from "../pages/AuthForm";
 import { BookDetail } from "../pages/BookDetail";
+import { CatalogChat } from "../pages/CatalogChat";
 import { Home } from "../pages/Home";
 import { NotFound } from "../pages/NotFound";
 import { Profile } from "../pages/Profile";
@@ -22,7 +23,7 @@ export const routes: RouteObject[] = [
       },
       {
         element: <ProtectedRoute />,
-        children: [{ path: "profile", element: <Profile /> }],
+        children: [{ path: "profile", element: <Profile /> }, { path: "catalog-chat", element: <CatalogChat /> }],
       },
       {
         element: <ProtectedRoute roles={["admin"]} />,

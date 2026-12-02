@@ -19,8 +19,10 @@
     "format": "prettier --write ."
   },
   "dependencies": {
+    "@ai-sdk/groq": "^4.0.90",
     "@better-auth/infra": "^0.4.31",
     "@better-auth/mongo-adapter": "^1.7.15",
+    "ai": "^7.0.187",
     "better-auth": "^1.7.15",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",

@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Link, Outlet } from "react-router-dom";
+import { Link, Outlet, useMatch } from "react-router-dom";
+import { CatalogChatWidget } from "../components/CatalogChatWidget";
 import { signOut, useSession } from "../lib/auth-client";
 import { isAdmin } from "../types/auth";
 
 export function Layout() {
   const { data, isPending, error } = useSession();
+  const standaloneChat = useMatch("/catalog-chat");
   const [signingOut, setSigningOut] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
 
@@ -46,7 +48,6 @@ export function Layout() {
             !error &&
             (user ? (
               <>
-                <Link to="/catalog-chat" className={navLink}>Catalog chat</Link>
                 <Link to="/profile" className={navLink}>
                   Profile
                 </Link>
@@ -92,6 +93,7 @@ export function Layout() {
       <footer className="mx-auto max-w-6xl px-6 pb-10 pt-4 text-sm text-ink/50">
         Biblioteca · a quiet place for good books
       </footer>
+      {!isPending && user && !standaloneChat && <CatalogChatWidget key={user.id} />}
     </div>
   );
 }

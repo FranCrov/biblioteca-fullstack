@@ -74,6 +74,11 @@ test.each(["user", "admin"])("opens and minimizes the catalog chat without leavi
   expect(document.activeElement).toBe(launcher);
   fireEvent.click(launcher);
   expect((screen.getByRole("textbox", { name: "Question" }) as HTMLTextAreaElement).value).toBe("Ficciones");
+  const minimize = within(panel).getByRole("button", { name: "Minimize chat panel" });
+  expect(minimize.textContent?.trim()).toBe("−");
+  fireEvent.click(minimize);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(launcher);
   expect(router.state.location.pathname).toBe("/books/item");
 });
 

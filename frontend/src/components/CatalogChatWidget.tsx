@@ -43,7 +43,11 @@ export function CatalogChatWidget() {
         }}
         className="pointer-events-auto absolute bottom-20 left-0 w-[min(26rem,calc(100vw-2rem))] max-h-[min(36rem,calc(100dvh-7rem))] overflow-auto rounded-2xl border border-ink/10 bg-paper shadow-xl">
         <div className="sticky top-0 flex justify-end bg-paper px-4 pt-3">
-          <button ref={minimize} type="button" className="btn-secondary text-sm" onClick={() => setView("minimized")}>Minimize</button>
+          <button ref={minimize} type="button" aria-label="Minimize chat panel" title="Minimize chat panel"
+            className="btn-secondary grid size-11 place-items-center p-0 text-xl leading-none"
+            onClick={() => setView("minimized")}>
+            <span aria-hidden="true">−</span>
+          </button>
         </div>
         <div className="px-4 pb-4">{view !== "idle" && <CatalogChat />}</div>
       </section>

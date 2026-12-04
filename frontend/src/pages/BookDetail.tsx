@@ -15,7 +15,7 @@ export function BookDetail() {
 
   return (
     <>
-      <Link to="/" className="btn-secondary inline-flex text-sm">
+      <Link to="/catalog" className="btn-secondary inline-flex text-sm">
         Back to catalog
       </Link>
       <div className="surface mt-8 grid gap-8 p-8 md:grid-cols-[1fr_auto]">

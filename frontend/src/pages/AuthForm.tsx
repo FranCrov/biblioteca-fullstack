@@ -29,7 +29,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     return (
       <p role="alert">Could not verify your session. Reload to try again.</p>
     );
-  if (data) return <Navigate to="/" replace />;
+  if (data) return <Navigate to="/catalog" replace />;
 
   async function submit({ name, email, password }: AuthFields) {
     clearErrors("root");
@@ -180,12 +180,14 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             </div>
           )}
         </form>
-        <Link
-          className="mt-6 inline-block text-sm text-accent underline underline-offset-4"
-          to={creating ? "/login" : "/register"}
-        >
-          {creating ? "Already registered? Sign in" : "Create an account"}
-        </Link>
+        <div className="mt-6 flex flex-wrap gap-x-4 gap-y-2 text-sm text-accent underline-offset-4">
+          <Link className="underline" to={creating ? "/login" : "/register"}>
+            {creating ? "Already registered? Sign in" : "Create an account"}
+          </Link>
+          {!creating && (
+            <Link className="underline" to="/catalog">Continue as a guest</Link>
+          )}
+        </div>
       </div>
     </section>
   );

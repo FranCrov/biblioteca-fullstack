@@ -31,10 +31,11 @@ afterEach(() => {
 });
 
 test.each([
+  ["/", "user", "/catalog", "Library"],
   ["/admin", undefined, "/login", "Sign in"],
-  ["/admin", "user", "/", "Library"],
+  ["/admin", "user", "/catalog", "Library"],
   ["/admin", "admin", "/admin", "Manage books"],
-  ["/admin/sesiones", "user", "/", "Library"],
+  ["/admin/sesiones", "user", "/catalog", "Library"],
   ["/admin/sesiones", "admin", "/admin/sesiones", "User sessions"],
   ["/profile", undefined, "/login", "Sign in"],
   ["/profile", "user", "/profile", "Profile"],

@@ -14,7 +14,8 @@ export const routes: RouteObject[] = [
   {
     element: <Layout />,
     children: [
-      { index: true, element: <Home /> },
+      { index: true, element: <AuthForm key="login" mode="login" /> },
+      { path: "catalog", element: <Home /> },
       { path: "books/:id", element: <BookDetail /> },
       { path: "login", element: <AuthForm key="login" mode="login" /> },
       {

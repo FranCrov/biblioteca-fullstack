@@ -103,6 +103,6 @@ test.each(["/login", "/register"])(
     expect(
       await screen.findByRole("heading", { name: "Library" }),
     ).toBeDefined();
-    expect(router.state.location.pathname).toBe("/");
+    expect(router.state.location.pathname).toBe("/catalog");
   },
 );

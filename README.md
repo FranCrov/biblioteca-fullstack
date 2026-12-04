@@ -1,6 +1,8 @@
-# Biblioteca
+# EntrePáginas
 
-Biblioteca is a searchable book catalog with a React, Vite, and TypeScript frontend and an Express, TypeScript, and MongoDB backend. Visitors can browse active books and open their details. Better Auth handles sign-in; administrators can add, edit, and archive books. A book must be archived before it can be permanently deleted.
+EntrePáginas is a web application for browsing and managing a book catalog. Visitors can search active books and view their details without an account. Signed-in readers can keep a private favorites list. Administrators can create, edit, archive, restore, and permanently delete books; permanent deletion requires archiving first.
+
+Optional integrations provide Google and GitHub sign-in, cover uploads, and an AI-assisted catalog chat. The core catalog does not require these integrations. This README explains local setup, configuration, verification, and deployment; the oral defense material lives in a separate guide.
 
 The `Book` entity stores a title, author, genre, and ISBN (strings), publication year (number), availability (boolean), and date added (date).
 
@@ -8,6 +10,18 @@ The `Book` entity stores a title, author, genre, and ISBN (strings), publication
 - [Frontend on Render](https://biblioteca-fullstack-1.onrender.com)
 - [Backend on Render](https://biblioteca-fullstack-z28i.onrender.com) ([health check](https://biblioteca-fullstack-z28i.onrender.com/health))
 - [Academic roadmap and acceptance checks](odd/tasks/academic-finish.md)
+- [Oral defense guide](odd/tasks/step-21-defense-guide.md)
+
+## Contents
+
+- [Contributor and model ownership](#contributor-and-model-ownership)
+- [Stack and architecture](#stack-and-architecture)
+- [Local Windows demo](#run-the-local-demo-on-windows)
+- [Separate service setup](#run-the-services-separately)
+- [Environment variables](#environment-variables)
+- [Verification and acceptance](#verification-and-acceptance)
+- [API reference](#api-endpoints)
+- [Render deployment](#render-deployment)
 
 ## Contributor and model ownership
 
@@ -19,7 +33,28 @@ This is an individual submission. User and session records support authenticatio
 
 ## Stack and architecture
 
-The React and TypeScript frontend uses Vite, React Router, React Hook Form, Zod, and Redux Toolkit with RTK Query. It sends REST requests to Express and TypeScript. Better Auth manages cookie sessions; route middleware checks access before admin operations. The backend validates book input and uses Mongoose to persist books in MongoDB (NoSQL). On Render, the frontend forwards `/api/*` to the backend so browser API and authentication requests use the frontend origin.
+The application separates the browser interface, HTTP API, and persistent storage:
+
+| Layer | Technology | Responsibility |
+| --- | --- | --- |
+| Frontend | React, TypeScript, Vite, Tailwind CSS | Catalog, favorites, authentication forms, and administration interface |
+| Navigation and client data | React Router, Redux Toolkit and RTK Query | Routes, API requests, and cached server data |
+| Forms and validation | React Hook Form and Zod | Form state and input validation |
+| Backend | Node.js, Express, TypeScript and Zod | REST API, server validation, and access checks |
+| Persistence | MongoDB and Mongoose | Books, private favorites, and authentication records |
+| Authentication | Better Auth | Email/password sign-in, optional OAuth, and cookie sessions |
+| Optional services | Supabase Storage and Groq | Book cover storage and catalog chat |
+| Verification | Vitest, Testing Library, Supertest, TypeScript and Oxlint | Automated tests, type checks, and linting |
+
+Browser requests reach the API under `/api/*`. The backend checks sessions and administrator permissions before protected operations and validates input before persistence. Vite proxies local requests; the Render frontend uses a rewrite to preserve the browser-facing origin.
+
+| Directory | Contents |
+| --- | --- |
+| `frontend/src/` | Pages, reusable components, routes, and client data access |
+| `backend/src/` | API routes, authentication, validation, and persistence code |
+| `backend/tests/` | Backend tests, including opt-in integration checks |
+| `scripts/` | Windows demo launcher and launcher tests |
+| `odd/tasks/` | Implementation records, service setup guides, and academic acceptance evidence |
 
 ## Run the local demo on Windows
 
@@ -29,13 +64,30 @@ From the repository root on Windows, run **`npm run dev`**, then open **<http://
 
 To test role changes and session revocation, stop the regular app and run `npm run dev -- --admin-demo`. This mode uses a separate local MongoDB replica on port `27029`, with its own database and volume. It preserves role changes across restarts and never modifies the regular demo's database.
 
-Sign in as an administrator and open **User sessions** (`/admin/sesiones`). Select an account to grant or remove administrator access or revoke one active session. An actual role change signs the selected account out of existing sessions. All administrators have the same permissions, and the server refuses a change that would leave no administrator able to sign in again. These actions require a MongoDB deployment that supports transactions; the regular demo can still list users and sessions. Better Auth Dash keeps its monitoring endpoints; access changes run only through Biblioteca, and unlinking sign-in methods is disabled.
+Sign in as an administrator and open **User sessions** (`/admin/sesiones`). Select an account to grant or remove administrator access or revoke one active session. An actual role change signs the selected account out of existing sessions.
+
+All administrators have the same permissions. The server refuses a change that would leave no administrator able to sign in again. These actions require a MongoDB deployment that supports transactions; the regular demo can still list users and sessions.
+
+Better Auth Dash keeps its monitoring endpoints; access changes run only through EntrePáginas, and unlinking sign-in methods is disabled.
 
 ### First run
 
-You need Node.js 22.13+ on the 22.x line or Node.js 24+, npm, and running Docker Desktop with Linux containers. The Docker CLI must be on `PATH`, and the Desktop Linux engine must already have the `mongo:8.0` image. The launcher never pulls images or installs packages.
+You need Git, Node.js 22.13+ on the 22.x line or Node.js 24+, npm, and running Docker Desktop with Linux containers. The Docker CLI must be on `PATH`, and the Desktop Linux engine must already have the `mongo:8.0` image. The launcher never pulls images or installs packages.
 
-Install the locked app dependencies once, from the root (use `npm.cmd` if PowerShell blocks `npm.ps1`):
+Clone the repository and open a terminal in its root directory:
+
+```powershell
+git clone https://github.com/FranCrov/biblioteca-fullstack.git
+cd biblioteca-fullstack
+```
+
+Start Docker Desktop in Linux-container mode. Download the required image once into the same Desktop Linux engine used by the launcher:
+
+```powershell
+docker --host npipe:////./pipe/dockerDesktopLinuxEngine pull mongo:8.0
+```
+
+The image download needs an internet connection and disk space. The launcher itself never downloads it. Install the locked app dependencies from the root (use `npm.cmd` if PowerShell blocks `npm.ps1`):
 
 ```powershell
 npm.cmd --prefix backend ci
@@ -74,7 +126,7 @@ The regular demo uses database `biblioteca_demo` on `127.0.0.1:27028`. Both demo
 3. To create the two review accounts in this database, set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `USER_EMAIL`, and `USER_PASSWORD` in `backend/.env`, then run `npm run seed` from `backend/`. This step is optional if the accounts already exist or you only need to browse.
 4. Run `npm run dev` from `backend/`, and `npm run dev` from `frontend/` in a second terminal. Open <http://localhost:5173>. The frontend needs no environment variables. To test OAuth locally, use separate development credentials and register `http://localhost:5173/api/auth/callback/github` for GitHub or `http://localhost:5173/api/auth/callback/google` for Google.
 
-Never commit `backend/.env`, database credentials, signing secrets, or OAuth secrets. To run the test suites, use `npm --prefix backend test` and `npm --prefix frontend test` from the repository root.
+Never commit `backend/.env`, database credentials, signing secrets, or OAuth secrets. See [Verification and acceptance](#verification-and-acceptance) for the complete local checks.
 
 ### Environment variables
 
@@ -90,6 +142,36 @@ The frontend requires no environment variables. For separate services, start fro
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`; `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional OAuth credentials; set both values for each provider you enable. See the callback URLs below. |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Optional project URL and server-only key for uploading book covers to Supabase Storage. MongoDB stores the cover URL, not image bytes. |
 | `GROQ_API_KEY` | Optional server-only key for the catalog chat. Use a verified free account. |
+
+### Optional integration setup
+
+- **OAuth**: configure both credentials for each provider and register the callback URLs in the local setup or [Hosted OAuth](#hosted-oauth) section. Email/password authentication does not require OAuth credentials.
+- **Cover uploads**: follow the [cover storage setup guide](odd/tasks/step-19-storage-setup.md). The application expects a public bucket named `book-covers`, a 2 MiB object limit, and PNG/JPEG images. Keep upload and delete access server-only. Without storage configuration, use the catalog without uploading covers.
+- **Catalog chat**: configure `GROQ_API_KEY` on the backend and follow the [chat constraints](#catalog-chat-step-20). Without it, chat requests return `503`; the catalog remains available.
+
+## Verification and acceptance
+
+Run these commands from the repository root after installing both applications' dependencies:
+
+```powershell
+npm.cmd --prefix backend run verify
+npm.cmd --prefix frontend run verify
+node --test scripts/dev.test.mjs scripts/dev.isolation.test.mjs
+npm.cmd run dev -- --help
+```
+
+Each application verification runs tests, type checking, linting, and a production build. The launcher tests check demo startup contracts without replacing a real database or browser test. Some backend integration tests are opt-in and may be skipped without their required isolated environment; inspect the test summary rather than treating a successful exit as proof that every integration ran.
+
+For a manual local evaluation:
+
+1. Start the demo, choose **Continue as a guest**, and inspect the catalog. Open a book if one exists. The seed creates accounts, not sample books; an empty catalog is valid on first startup.
+2. Sign in with the administrator fixture and create a synthetic book. Check its validation, public detail, and availability.
+3. Sign in as the reader, save that book with its heart control, and verify it appears in the private favorites list.
+4. Sign out and confirm that administrative and private pages require authentication.
+5. As administrator, archive the synthetic book and confirm it disappears from the public catalog. Restore it, then archive it again before testing permanent deletion. Delete only disposable test data.
+6. If evaluating role changes or revocation, use `--admin-demo`. Test OAuth, cover uploads, and chat only after configuring their respective services.
+
+Passing local checks does not certify the deployed application or complete the academic handoff. Before submission, verify the exact deployed revisions, authenticated browser flows, optional integrations, and private delivery requirements using the [academic acceptance checklist](odd/tasks/step-21-academic-delivery.md#uai-acceptance-evidence).
 
 ## API endpoints
 
@@ -115,7 +197,7 @@ For authenticated application requests, sign in on the configured application or
 
 ## Favorites
 
-Select the outline heart in the upper-right corner of a catalog card or on a book's detail page. The heart fills red when saved; select it again to remove the favorite. Sign in first if prompted; Biblioteca returns you to that book after sign-in. Use the heart in the navigation to open your private list. Favorites belong to your account and are stored in MongoDB. Archived or deleted books are hidden from the list.
+Select the outline heart in the upper-right corner of a catalog card or on a book's detail page. The heart fills red when saved; select it again to remove the favorite. Sign in first if prompted; EntrePáginas returns you to that book after sign-in. Use the heart in the navigation to open your private list. Favorites belong to your account and are stored in MongoDB. Archived or deleted books are hidden from the list.
 
 ## Catalog chat (STEP-20)
 
@@ -158,4 +240,4 @@ A provider is enabled only when both credentials are set. Email and password sig
 
 1. Open `/login` directly on the frontend and reload it. Request `/api/v1/books` on the same origin; it should return JSON, not the SPA HTML.
 2. Sign in with each review account. After reloading, the `user` account must stay signed in but be redirected away from `/admin`, while the `admin` account must retain access. Sign out between checks.
-3. Sign in with GitHub. After authorizing the OAuth App, confirm that the browser returns to Biblioteca signed in and that the session survives a reload.
+3. Sign in with each enabled OAuth provider. After authorization, confirm that the browser returns to EntrePáginas signed in and that the session survives a reload.

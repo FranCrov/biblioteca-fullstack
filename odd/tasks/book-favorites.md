@@ -1,6 +1,6 @@
 # Private book favorites
 
-Branch `feat/book-favorites`; baseline `30111d8`. Runner: Vitest via npm. Delivery: `ask-on-risk`; forecast 340–400 authored lines. Local only.
+Branch `feat/book-favorites`; original baseline `30111d8`, delivery baseline `7f27061`. Runner: Vitest via npm. Delivery: `exception-ok`, one PR against `main` covering both work units and this closeout record.
 
 ## Specs
 
@@ -9,8 +9,8 @@ Branch `feat/book-favorites`; baseline `30111d8`. Runner: Vitest via npm. Delive
 
 ## Tasks
 
-- [x] T1 · S1–S2 · Inline · Session-scoped persistence, routes, and Swagger passed fixture and live MongoDB checks (L3–L4, L7). Risk: items 2 and 4.
-- [x] T2 · S1–S2 · Inline · Book detail action and private list verified with frontend fixtures (L3–L4); no independent writer because the UI consumes T1. Risk: items 2 and 3 (redirect and shared auth flow).
+- [x] T1 · S1–S2 · Inline · `46fb3fb` — Session-scoped persistence, routes, and Swagger passed fixture and live MongoDB checks (L3–L4, L7). Risk: items 2 and 4.
+- [x] T2 · S1–S2 · Inline · `4389f07` — Book detail action and private list verified with frontend fixtures (L3–L4, L9); no independent writer because the UI consumes T1. Risk: items 2 and 3 (redirect and shared auth flow).
 
 ## Log
 
@@ -21,3 +21,5 @@ Branch `feat/book-favorites`; baseline `30111d8`. Runner: Vitest via npm. Delive
 - L5 — Docker Desktop Linux engine was unavailable. Live MongoDB durability and concurrent upserts remain unverified; run against a disposable local database before closure. No commit, push, or deploy. Rollback boundary is the favorites API and collection access, Swagger entries, private UI, redirect handling, and associated docs/tests; do not remove any collection as part of rollback.
 - L6 — 2026-12-04: “ahi abri el docker”
 - L7 — Parent and independent runs of `npm.cmd --prefix backend test -- --run tests/favorites.mongo.integration.test.ts` passed 1/1 each on disposable MongoDB 8.0.38. Twelve concurrent saves for one account produced one row, two accounts remained isolated, and both lists survived a Mongoose reconnect. Session lookup was mocked; MongoDB itself was real. Both disposable containers were removed; no server restart was tested. Default backend verify passed (69 passed, 5 skipped, including the opt-in live test); type checking, lint and build passed.
+- L8 — 2026-12-04: “listo, hace una pr que explique todo”; “si”. User authorized publishing one PR with a size exception, without merging or deploying.
+- L9 — Rebased onto `7f27061` after PR #31 landed. Preserved guest catalog access, the ordinary signed-in catalog redirect, and the book-specific sign-in return. Frontend verify passed 66 tests, type checking, lint, and build. Independent focused recheck passed 33/33 (baseline 30/30); no live OAuth provider was contacted. Backend files and tests were unchanged by the rebase.

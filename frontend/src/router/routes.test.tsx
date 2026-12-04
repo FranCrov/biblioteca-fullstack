@@ -65,9 +65,11 @@ test.each(["user", "admin"])("opens and minimizes the catalog chat without leavi
   render(<RouterProvider router={router} />);
 
   const launcher = screen.getByRole("button", { name: "Open catalog chat" });
+  expect(launcher.closest("aside")?.classList.contains("right-[max(1rem,env(safe-area-inset-right))]")).toBe(true);
   expect(screen.queryByRole("dialog")).toBeNull();
   fireEvent.click(launcher);
   const panel = screen.getByRole("dialog", { name: "Catalog chat" });
+  expect(panel.classList.contains("right-0")).toBe(true);
   const question = within(panel).getByRole("textbox", { name: "Question" });
   fireEvent.change(question, { target: { value: "Ficciones" } });
   fireEvent.keyDown(question, { key: "Escape" });
@@ -87,4 +89,13 @@ test("does not show the catalog chat launcher to signed-out visitors", () => {
   session.role = undefined;
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/"] })} />);
   expect(screen.queryByRole("button", { name: "Open catalog chat" })).toBeNull();
+});
+
+test("shows the EntrePáginas brand and keeps the logo linked to home", () => {
+  session.role = undefined;
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/"] })} />);
+  const home = screen.getByRole("link", { name: "EntrePáginas" });
+  expect(home.getAttribute("href")).toBe("/");
+  expect(screen.getByRole("contentinfo").textContent).toContain("EntrePáginas");
+  expect(home.querySelector('img[alt=""]')?.getAttribute("src")).toMatch(/^(?:data:image\/svg\+xml[,;]|\/src\/assets\/biblioteca\.svg$)/);
 });

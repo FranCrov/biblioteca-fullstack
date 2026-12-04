@@ -27,7 +27,7 @@ export function CatalogChatWidget() {
   }, [view]);
 
   return (
-    <aside className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-30" aria-label="Catalog assistant">
+    <aside className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-30" aria-label="Catalog assistant">
       <button ref={launcher} type="button" aria-label={isOpen ? "Minimize catalog chat" : "Open catalog chat"}
         aria-haspopup="dialog" aria-expanded={isOpen} aria-controls={id}
         onClick={() => setView(isOpen ? "minimized" : "open")}
@@ -41,7 +41,7 @@ export function CatalogChatWidget() {
             setView("minimized");
           }
         }}
-        className="pointer-events-auto absolute bottom-20 left-0 w-[min(26rem,calc(100vw-2rem))] max-h-[min(36rem,calc(100dvh-7rem))] overflow-auto rounded-2xl border border-ink/10 bg-paper shadow-xl">
+        className="pointer-events-auto absolute bottom-20 right-0 w-[min(26rem,calc(100vw-2rem))] max-h-[min(36rem,calc(100dvh-7rem))] overflow-auto rounded-2xl border border-ink/10 bg-paper shadow-xl">
         <div className="sticky top-0 flex justify-end bg-paper px-4 pt-3">
           <button ref={minimize} type="button" aria-label="Minimize chat panel" title="Minimize chat panel"
             className="btn-secondary grid size-11 place-items-center p-0 text-xl leading-none"

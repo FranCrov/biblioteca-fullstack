@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { BookCard } from "../components/BookCard";
+import { FavoriteButton } from "../components/FavoriteButton";
 import { useSession } from "../lib/auth-client";
 import { parseBookFilters, sortFields } from "../schemas/book.schema";
 import { useGetBooksQuery } from "../store/api";
@@ -198,7 +199,7 @@ export function Home() {
             <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {currentData.data.map((book) => (
                 <li key={book.id}>
-                  <BookCard book={book} />
+                  <BookCard book={book} action={<FavoriteButton book={book} />} />
                 </li>
               ))}
             </ul>

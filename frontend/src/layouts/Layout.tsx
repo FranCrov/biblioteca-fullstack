@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, Outlet, useMatch } from "react-router-dom";
+import bibliotecaLogo from "../assets/biblioteca.svg";
 import { CatalogChatWidget } from "../components/CatalogChatWidget";
+import { HeartIcon, heartControlClass } from "../components/HeartIcon";
 import { signOut, useSession } from "../lib/auth-client";
 import { isAdmin } from "../types/auth";
 
@@ -34,11 +36,9 @@ export function Layout() {
           className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3"
         >
           <Link to="/" className="mr-auto flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-accent font-display text-lg text-white shadow-sm">
-              B
-            </span>
+            <img src={bibliotecaLogo} alt="" width={36} height={36} className="shrink-0 rounded-xl shadow-sm" />
             <span className="font-display text-xl font-semibold tracking-tight text-accent">
-              Biblioteca
+              EntrePáginas
             </span>
           </Link>
           <Link to="/catalog" className={navLink}>
@@ -48,12 +48,6 @@ export function Layout() {
             !error &&
             (user ? (
               <>
-                <Link to="/favorites" className={navLink}>
-                  Favorites
-                </Link>
-                <Link to="/profile" className={navLink}>
-                  Profile
-                </Link>
                 {isAdmin(user.role) && (
                   <>
                     <Link to="/admin" className={navLink}>
@@ -64,6 +58,19 @@ export function Layout() {
                     </Link>
                   </>
                 )}
+                <div role="group" aria-label="Account shortcuts" className="ml-2 flex shrink-0 items-center gap-2 border-l border-ink/15 pl-4">
+                  <Link to="/favorites" className={`${heartControlClass} border border-ink/30 bg-white/70`}
+                    aria-label="Favorites" title="Favorites">
+                    <HeartIcon />
+                  </Link>
+                  <Link to="/profile" className={heartControlClass} aria-label="Profile" title="Profile">
+                    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" className="size-5"
+                      fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
+                      <circle cx="12" cy="8" r="3.5" />
+                      <path d="M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2" />
+                    </svg>
+                  </Link>
+                </div>
                 <button
                   type="button"
                   className="btn-secondary ml-1 text-sm"
@@ -94,7 +101,7 @@ export function Layout() {
         <Outlet />
       </main>
       <footer className="mx-auto max-w-6xl px-6 pb-10 pt-4 text-sm text-ink/50">
-        Biblioteca · a quiet place for good books
+        EntrePáginas · a quiet place for good books
       </footer>
       {!isPending && user && !standaloneChat && <CatalogChatWidget key={user.id} />}
     </div>

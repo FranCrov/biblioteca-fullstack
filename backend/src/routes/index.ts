@@ -8,9 +8,11 @@ import { archiveBook, createBook, listBooks } from "../services/books.service.js
 import { createCatalogQuota } from "../lib/catalog-quota.js";
 import { createProposalStore, type ArchiveTarget, type CatalogAction } from "../lib/catalog-proposals.js";
 import { APICallError, type ModelMessage } from "ai";
+import { favoritesRouter } from "./favorites.routes.js";
 
 export const apiRouter = Router();
 apiRouter.use("/books", booksRouter);
+apiRouter.use("/favorites", favoritesRouter);
 
 const proposals = createProposalStore();
 const quota = createCatalogQuota();

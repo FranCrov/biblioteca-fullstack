@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { AxiosError, type AxiosResponse } from "axios";
 import { Provider } from "react-redux";
@@ -101,7 +102,10 @@ test("opens on sign-in and loads public books only after choosing guest access",
 
 test("guests can browse but must sign in to save", async () => {
   const { calls, router } = openCatalog("/books/sample");
-  fireEvent.click(await screen.findByRole("link", { name: "Sign in to save" }));
+  const heart = await screen.findByRole("link", { name: "Sign in to save" });
+  expect(heart.textContent).toBe("");
+  expect(heart.querySelector("svg")?.getAttribute("fill")).toBe("none");
+  fireEvent.click(heart);
   expect(router.state.location.pathname).toBe("/login");
   expect(new URLSearchParams(router.state.location.search).get("returnTo")).toBe("/books/sample");
   expect(calls).toEqual(["/api/v1/books/sample"]);
@@ -113,9 +117,29 @@ test("a reader can save a book, see it in Favorites, and remove it", async () =>
   const save = await screen.findByRole<HTMLButtonElement>("button", { name: "Save to favorites" });
   expect(router.state.location.pathname).toBe("/books/sample");
   await waitFor(() => expect(save.disabled).toBe(false));
+  expect(save.textContent).toBe("");
+  const outline = save.querySelector("svg");
+  expect(outline?.getAttribute("fill")).toBe("none");
+  expect(outline?.classList.contains("motion-safe:group-hover/heart:scale-110")).toBe(true);
   fireEvent.click(save);
-  expect(await screen.findByRole("button", { name: "Remove from favorites" })).toBeDefined();
-  fireEvent.click(screen.getByRole("link", { name: "Favorites" }));
+  const filled = await screen.findByRole("button", { name: "Remove from favorites" });
+  expect(filled.querySelector("svg")?.getAttribute("fill")).toBe("currentColor");
+  expect(filled.querySelector("svg")?.classList.contains("text-red-600")).toBe(true);
+  const favorites = screen.getByRole("link", { name: "Favorites" });
+  expect(favorites.textContent).toBe("");
+  expect(favorites.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  expect(favorites.querySelector("svg")?.getAttribute("fill")).toBe("none");
+  expect(favorites.classList.contains("border-ink/30")).toBe(true);
+  expect(favorites.classList.contains("rounded-full")).toBe(true);
+  expect(favorites.classList.contains("border")).toBe(true);
+  const account = screen.getByRole("group", { name: "Account shortcuts" });
+  expect(account.contains(favorites)).toBe(true);
+  expect(account.contains(screen.getByRole("link", { name: "Catalog" }))).toBe(false);
+  const profile = within(account).getByRole("link", { name: "Profile" });
+  expect(profile.getAttribute("href")).toBe("/profile");
+  expect(profile.textContent).toBe("");
+  expect(profile.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  fireEvent.click(favorites);
   expect(await screen.findByRole("link", { name: book.title })).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: `Remove ${book.title} from favorites` }));
   expect(await screen.findByText("No favorites yet.")).toBeDefined();
@@ -126,6 +150,21 @@ test("redirects signed-out visitors from the private list without requesting fav
   expect(await screen.findByRole("heading", { name: "Sign in" })).toBeDefined();
   expect(router.state.location.pathname).toBe("/login");
   expect(calls).toEqual([]);
+});
+
+test("toggles a favorite directly from a catalog card without opening the book", async () => {
+  reader.id = "alice";
+  const { router } = openCatalog("/catalog");
+  const card = await screen.findByRole("article");
+  const save = within(card).getByRole<HTMLButtonElement>("button", { name: "Save to favorites" });
+  await waitFor(() => expect(save.disabled).toBe(false));
+  fireEvent.click(save);
+  const remove = await within(card).findByRole<HTMLButtonElement>("button", { name: "Remove from favorites" });
+  await waitFor(() => expect(remove.disabled).toBe(false));
+  fireEvent.click(remove);
+  const outline = await within(card).findByRole("button", { name: "Save to favorites" });
+  expect(outline.querySelector("svg")?.getAttribute("fill")).toBe("none");
+  expect(router.state.location.pathname).toBe("/catalog");
 });
 
 test.each(["/catalog", "/books/sample"])("renders the cover at %s", async (path) => {

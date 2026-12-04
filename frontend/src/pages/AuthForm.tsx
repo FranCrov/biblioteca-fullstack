@@ -10,6 +10,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const title = creating ? "Register" : "Sign in";
   const { data, isPending, error } = useSession();
   const [params] = useSearchParams();
+  const requestedBook = params.get("returnTo");
+  // Only book detail paths can be used as destinations; never forward arbitrary URLs.
+  const destination = requestedBook && /^\/books\/[a-zA-Z0-9_-]+$/.test(requestedBook) ? requestedBook : "/";
+  const returnQuery = destination === "/" ? "" : `&${new URLSearchParams({ returnTo: destination })}`;
   const providerError = params.get("providerError") === "1";
   const [pendingProvider, setPendingProvider] = useState<
     "github" | "google" | null
@@ -29,7 +33,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     return (
       <p role="alert">Could not verify your session. Reload to try again.</p>
     );
-  if (data) return <Navigate to="/catalog" replace />;
+  if (data) return <Navigate to={destination === "/" ? "/catalog" : destination} replace />;
 
   async function submit({ name, email, password }: AuthFields) {
     clearErrors("root");
@@ -47,7 +51,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           return;
         }
         window.location.assign(
-          result.data?.token ? "/" : "/login?registered=1",
+          result.data?.token ? destination : `/login?registered=1${returnQuery}`,
         );
       } else {
         const result = await signIn.email({ email, password });
@@ -60,7 +64,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           });
           return;
         }
-        window.location.assign("/");
+        window.location.assign(destination);
       }
     } catch {
       setError("root", {
@@ -75,8 +79,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     try {
       const result = await signIn.social({
         provider,
-        callbackURL: "/",
-        errorCallbackURL: "/login?providerError=1",
+        callbackURL: destination,
+        errorCallbackURL: `/login?providerError=1${returnQuery}`,
       });
       if (result.error) throw new Error(`${provider} sign-in failed`);
     } catch {
@@ -181,7 +185,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           )}
         </form>
         <div className="mt-6 flex flex-wrap gap-x-4 gap-y-2 text-sm text-accent underline-offset-4">
-          <Link className="underline" to={creating ? "/login" : "/register"}>
+          <Link className="underline" to={{
+            pathname: creating ? "/login" : "/register",
+            search: returnQuery ? `?${returnQuery.slice(1)}` : "",
+          }}>
             {creating ? "Already registered? Sign in" : "Create an account"}
           </Link>
           {!creating && (

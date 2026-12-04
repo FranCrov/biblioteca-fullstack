@@ -2,6 +2,7 @@ import { skipToken } from "@reduxjs/toolkit/query";
 import { Link, useParams } from "react-router-dom";
 import { Availability } from "../components/BookCard";
 import { BookCover } from "../components/BookCover";
+import { FavoriteButton } from "../components/FavoriteButton";
 import { useGetBookByIdQuery } from "../store/api";
 
 export function BookDetail() {
@@ -41,6 +42,7 @@ export function BookDetail() {
                   <Availability available={book.available} />
                 </dd>
               </dl>
+              <div className="mt-6"><FavoriteButton book={book} /></div>
             </>
           )}
         </div>

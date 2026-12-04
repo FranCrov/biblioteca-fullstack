@@ -14,8 +14,9 @@ import { api } from "../lib/api";
 import { routes } from "../router";
 import { libraryApi } from "../store/api";
 
+const reader = vi.hoisted(() => ({ id: "" }));
 vi.mock("../lib/auth-client", () => ({
-  useSession: () => ({ data: null, isPending: false }),
+  useSession: () => ({ data: reader.id ? { user: { id: reader.id, role: "user" } } : null, isPending: false }),
   signOut: vi.fn(),
 }));
 
@@ -31,16 +32,24 @@ const book = {
 const adapter = api.defaults.adapter;
 afterEach(() => {
   cleanup();
+  reader.id = "";
   api.defaults.adapter = adapter;
 });
 
 function openCatalog(path: string, catalogEmpty = false, coverUrl?: string) {
   const responseBook = { ...book, coverUrl };
   const calls: string[] = [];
+  const saved = new Set<string>();
   api.defaults.adapter = async (config) => {
     const url = api.getUri(config);
     calls.push(url);
     const response = { config, headers: {}, status: 200, statusText: "OK" };
+    if (config.url === "/favorites") return { ...response, data: saved.has(reader.id) ? [responseBook] : [] };
+    if (config.url === "/favorites/sample") {
+      if (config.method === "put") saved.add(reader.id);
+      else if (config.method === "delete") saved.delete(reader.id);
+      return { ...response, status: 204, data: undefined };
+    }
     if (config.url === "/books/sample") return { ...response, data: responseBook };
     if (config.url !== "/books") {
       const missing: AxiosResponse = {
@@ -88,6 +97,35 @@ test("opens on sign-in and loads public books only after choosing guest access",
   expect(router.state.location.pathname).toBe("/catalog");
   expect(calls[0]).toMatch(/^\/api\/v1\/books/);
   expect(screen.queryByRole("button", { name: "Open catalog chat" })).toBeNull();
+});
+
+test("guests can browse but must sign in to save", async () => {
+  const { calls, router } = openCatalog("/books/sample");
+  fireEvent.click(await screen.findByRole("link", { name: "Sign in to save" }));
+  expect(router.state.location.pathname).toBe("/login");
+  expect(new URLSearchParams(router.state.location.search).get("returnTo")).toBe("/books/sample");
+  expect(calls).toEqual(["/api/v1/books/sample"]);
+});
+
+test("a reader can save a book, see it in Favorites, and remove it", async () => {
+  reader.id = "alice";
+  const { router } = openCatalog("/login?returnTo=%2Fbooks%2Fsample");
+  const save = await screen.findByRole<HTMLButtonElement>("button", { name: "Save to favorites" });
+  expect(router.state.location.pathname).toBe("/books/sample");
+  await waitFor(() => expect(save.disabled).toBe(false));
+  fireEvent.click(save);
+  expect(await screen.findByRole("button", { name: "Remove from favorites" })).toBeDefined();
+  fireEvent.click(screen.getByRole("link", { name: "Favorites" }));
+  expect(await screen.findByRole("link", { name: book.title })).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: `Remove ${book.title} from favorites` }));
+  expect(await screen.findByText("No favorites yet.")).toBeDefined();
+});
+
+test("redirects signed-out visitors from the private list without requesting favorites", async () => {
+  const { calls, router } = openCatalog("/favorites");
+  expect(await screen.findByRole("heading", { name: "Sign in" })).toBeDefined();
+  expect(router.state.location.pathname).toBe("/login");
+  expect(calls).toEqual([]);
 });
 
 test.each(["/catalog", "/books/sample"])("renders the cover at %s", async (path) => {

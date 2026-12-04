@@ -40,8 +40,24 @@ const axiosBaseQuery: BaseQueryFn<ApiRequest, unknown, ApiError> = async (
 export const libraryApi = createApi({
   reducerPath: "libraryApi",
   baseQuery: axiosBaseQuery,
-  tagTypes: ["Books"],
+  tagTypes: ["Books", "Favorites"],
   endpoints: () => ({}),
+});
+
+export const { useGetFavoritesQuery, useSetFavoriteMutation } = libraryApi.injectEndpoints({
+  endpoints: (build) => ({
+    getFavorites: build.query<Book[], string>({
+      query: () => ({ url: "/favorites" }),
+      keepUnusedDataFor: 0,
+      providesTags: (_result, _error, account) => ["Books", { type: "Favorites", id: account }],
+    }),
+    setFavorite: build.mutation<void, { account: string; id: string; saved: boolean }>({
+      query: ({ id, saved }) => ({
+        url: `/favorites/${encodeURIComponent(id)}`, method: saved ? "PUT" : "DELETE",
+      }),
+      invalidatesTags: (_result, error, { account }) => error ? [] : [{ type: "Favorites", id: account }],
+    }),
+  }),
 });
 
 export const booksApi = libraryApi.injectEndpoints({

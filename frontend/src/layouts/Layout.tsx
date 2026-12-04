@@ -41,7 +41,7 @@ export function Layout() {
               Biblioteca
             </span>
           </Link>
-          <Link to="/" className={navLink}>
+          <Link to="/catalog" className={navLink}>
             Catalog
           </Link>
           {!isPending &&

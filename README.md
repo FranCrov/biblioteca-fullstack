@@ -11,6 +11,8 @@ The `Book` entity stores a title, author, genre, and ISBN (strings), publication
 
 ## Run the local demo on Windows
 
+The home page opens with sign-in. Select **Continue as a guest** to browse the public catalog at `/catalog` without an account. The catalog chat still requires sign-in, and book management still requires the `admin` role.
+
 From the repository root on Windows, run **`npm run dev`**, then open **<http://127.0.0.1:5173>** when the launcher prints the URL. One terminal runs the seed, API and Vite; there is no root install or `.env` setup.
 
 To test role changes and session revocation, stop the regular app and run `npm run dev -- --admin-demo`. This mode uses a separate local MongoDB replica on port `27029`, with its own database and volume. It preserves role changes across restarts and never modifies the regular demo's database.

@@ -79,7 +79,18 @@ function openCatalog(path: string, catalogEmpty = false, coverUrl?: string) {
   return { calls, router };
 }
 
-test.each(["/", "/books/sample"])("renders the cover at %s", async (path) => {
+test("opens on sign-in and loads public books only after choosing guest access", async () => {
+  const { calls, router } = openCatalog("/");
+  expect(screen.getByRole("heading", { name: "Sign in" })).toBeDefined();
+  expect(calls).toEqual([]);
+  fireEvent.click(screen.getByRole("link", { name: "Continue as a guest" }));
+  expect(await screen.findByRole("link", { name: book.title })).toBeDefined();
+  expect(router.state.location.pathname).toBe("/catalog");
+  expect(calls[0]).toMatch(/^\/api\/v1\/books/);
+  expect(screen.queryByRole("button", { name: "Open catalog chat" })).toBeNull();
+});
+
+test.each(["/catalog", "/books/sample"])("renders the cover at %s", async (path) => {
   const url = "https://covers.example/book.png";
   openCatalog(path, false, url);
   const cover = await screen.findByRole("img", { name: "Cover of One Good Book" });
@@ -89,13 +100,13 @@ test.each(["/", "/books/sample"])("renders the cover at %s", async (path) => {
   expect(screen.getByText("No cover available")).toBeTruthy();
 });
 
-test.each(["/", "/books/sample"])("falls back for a book without a cover at %s", async (path) => {
+test.each(["/catalog", "/books/sample"])("falls back for a book without a cover at %s", async (path) => {
   openCatalog(path);
   expect(await screen.findByText("No cover available")).toBeTruthy();
 });
 
 test("loads URL filters, sends searches and follows pagination without losing filters", async () => {
-  const { calls, router } = openCatalog("/?search=first&limit=5");
+  const { calls, router } = openCatalog("/catalog?search=first&limit=5");
   expect(
     screen.getByRole("heading", { name: "Library", level: 1 }),
   ).toBeDefined();
@@ -127,7 +138,7 @@ test.each([
 
 test("recovers from a filtered empty result and resets pagination", async () => {
   const { router } = openCatalog(
-    "/?search=no+match&available=true&page=2&limit=5",
+    "/catalog?search=no+match&available=true&page=2&limit=5",
   );
   expect(
     await screen.findByRole("heading", { name: "No matching books" }),
@@ -138,7 +149,7 @@ test("recovers from a filtered empty result and resets pagination", async () => 
 });
 
 test("distinguishes an empty collection from a filtered result", async () => {
-  openCatalog("/", true);
+  openCatalog("/catalog", true);
   expect(
     await screen.findByRole("heading", { name: "The collection is empty" }),
   ).toBeDefined();

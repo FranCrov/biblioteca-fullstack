@@ -9,6 +9,18 @@ The `Book` entity stores a title, author, genre, and ISBN (strings), publication
 - [Backend on Render](https://biblioteca-fullstack-z28i.onrender.com) ([health check](https://biblioteca-fullstack-z28i.onrender.com/health))
 - [Academic roadmap and acceptance checks](odd/tasks/academic-finish.md)
 
+## Contributor and model ownership
+
+| Contributor | Model | Responsibility |
+| --- | --- | --- |
+| [Franco Crovetto](https://github.com/FranCrov) | `Book` | Backend REST API and frontend catalog and administration |
+
+This is an individual submission. User and session records support authentication and are not counted as domain models.
+
+## Stack and architecture
+
+The React and TypeScript frontend uses Vite, React Router, React Hook Form, Zod, and Redux Toolkit with RTK Query. It sends REST requests to Express and TypeScript. Better Auth manages cookie sessions; route middleware checks access before admin operations. The backend validates book input and uses Mongoose to persist books in MongoDB (NoSQL). On Render, the frontend forwards `/api/*` to the backend so browser API and authentication requests use the frontend origin.
+
 ## Run the local demo on Windows
 
 From the repository root on Windows, run **`npm run dev`**, then open **<http://127.0.0.1:5173>** when the launcher prints the URL. One terminal runs the seed, API and Vite; there is no root install or `.env` setup.
@@ -61,6 +73,21 @@ The regular demo uses database `biblioteca_demo` on `127.0.0.1:27028`. Both demo
 4. Run `npm run dev` from `backend/`, and `npm run dev` from `frontend/` in a second terminal. Open <http://localhost:5173>. The frontend needs no environment variables. To test OAuth locally, use separate development credentials and register `http://localhost:5173/api/auth/callback/github` for GitHub or `http://localhost:5173/api/auth/callback/google` for Google.
 
 Never commit `backend/.env`, database credentials, signing secrets, or OAuth secrets. To run the test suites, use `npm --prefix backend test` and `npm --prefix frontend test` from the repository root.
+
+### Environment variables
+
+The frontend requires no environment variables. For separate services, start from [`backend/.env.example`](backend/.env.example); keep actual values in the backend environment only.
+
+| Backend variable | Purpose |
+| --- | --- |
+| `MONGODB_URI` | Required connection string for application data and authentication. |
+| `BETTER_AUTH_SECRET` | Required private signing secret. Generate a unique random value for each environment. |
+| `BETTER_AUTH_URL` | Browser-facing app origin; defaults to `http://localhost:5173`. Set it explicitly to the frontend URL in production. |
+| `PORT`, `NODE_ENV` | Backend port and runtime mode. Defaults are `3000` and `development`; use `production` on Render. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `USER_EMAIL`, `USER_PASSWORD` | Required only when running the review-account seed with a separate database. |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`; `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional OAuth credentials; set both values for each provider you enable. See the callback URLs below. |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Optional project URL and server-only key for uploading book covers to Supabase Storage. MongoDB stores the cover URL, not image bytes. |
+| `GROQ_API_KEY` | Optional server-only key for the catalog chat. Use a verified free account. |
 
 ## API endpoints
 

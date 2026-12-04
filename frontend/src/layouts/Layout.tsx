@@ -48,6 +48,9 @@ export function Layout() {
             !error &&
             (user ? (
               <>
+                <Link to="/favorites" className={navLink}>
+                  Favorites
+                </Link>
                 <Link to="/profile" className={navLink}>
                   Profile
                 </Link>

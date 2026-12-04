@@ -378,6 +378,33 @@ function addBookPaths(paths: Record<string, PathItem>): void {
 export function buildSwaggerSpec(auth: AuthLike = { api: {} }): SwaggerSpec {
   const paths: Record<string, PathItem> = {};
   addBookPaths(paths);
+  const favoriteSession = "Requires a Better Auth session cookie. Only the signed-in account's favorites are accessible.";
+  paths["/api/v1/favorites"] = { get: {
+    summary: "List favorite books", description: favoriteSession,
+    operationId: "listFavorites", tags: ["Books"], responses: {
+      "200": { description: "Active favorite books (no-store).", schema: { type: "array", items: { $ref: "#/definitions/Book" } } },
+      "401": errorResponse("No valid session cookie."),
+    },
+  } };
+  paths["/api/v1/favorites/{id}"] = {
+    put: {
+      summary: "Save a book as a favorite", description: favoriteSession,
+      operationId: "saveFavorite", tags: ["Books"], parameters: [idParameter()], responses: {
+        "204": { description: "Saved or already a favorite." },
+        "400": errorResponse("Invalid book ID."),
+        "401": errorResponse("No valid session cookie."),
+        "404": errorResponse("Book missing or archived."),
+      },
+    },
+    delete: {
+      summary: "Remove a favorite", description: favoriteSession,
+      operationId: "removeFavorite", tags: ["Books"], parameters: [idParameter()], responses: {
+        "204": { description: "Removed or already absent." },
+        "400": errorResponse("Invalid book ID."),
+        "401": errorResponse("No valid session cookie."),
+      },
+    },
+  };
   paths["/api/v1/catalog-chat"] = {
     post: {
       summary: "Ask about the public catalog",

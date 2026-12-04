@@ -113,6 +113,10 @@ Open `/api/docs` on the backend origin for the read-only reference UI. `/api/doc
 
 For authenticated application requests, sign in on the configured application origin (`BETTER_AUTH_URL`) and make requests from that origin. Browsers send the HTTP-only, SameSite=Lax `better-auth.session_token` cookie automatically (named `__Secure-better-auth.session_token` on HTTPS). The application does not use a Bearer header for sessions. Book writes require the `admin` role; the docs UI itself does not send write requests. Run `npm.cmd --prefix backend test -- --run tests/docs.routes.test.ts` for the route and contract checks.
 
+## Favorites
+
+Open a book and choose **Save to favorites**. Sign in first if prompted; Biblioteca returns you to that book after sign-in. Use **Favorites** in the navigation to view or remove your saved books. Favorites belong to your account, are stored in MongoDB, and never appear in the public catalog. Archived or deleted books are hidden from the list.
+
 ## Catalog chat (STEP-20)
 
 Sign in as a reader or administrator, then select the reading robot in the bottom-left corner to open **Catalog chat** without leaving the page. Ask `¿Está disponible Ficciones?` to search the public catalog. Administrators can also request a new book or an archive. Review the exact book details and choose **Confirm** or **Cancel** within two minutes. The chat cannot permanently delete books.

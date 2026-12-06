@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const model = vi.hoisted(() => ({
+  distinct: vi.fn(),
   find: vi.fn(),
   countDocuments: vi.fn(),
   findById: vi.fn(),
@@ -22,6 +23,7 @@ import {
   deleteBook,
   getBookById,
   listBooks,
+  listGenres,
   restoreBook,
   updateBook,
 } from "../src/services/books.service.js";
@@ -42,6 +44,11 @@ function createListQuery(result: unknown[]) {
 }
 
 describe("books service", () => {
+  it("gets sorted distinct genres across all active books, not one result page", async () => {
+    model.distinct.mockResolvedValue(["History", "Fiction"]);
+    await expect(listGenres()).resolves.toEqual(["Fiction", "History"]);
+    expect(model.distinct).toHaveBeenCalledExactlyOnceWith("genre", { archivedAt: null });
+  });
   beforeEach(() => {
     vi.resetAllMocks();
   });

@@ -6,6 +6,7 @@ const bookFields = {
   title: z.string().trim().min(1).max(120),
   author: z.string().trim().min(1).max(120),
   genre: z.string().trim().min(1).max(60),
+  description: z.string().trim().max(500).optional(),
   publishedYear: z
     .number()
     .int()

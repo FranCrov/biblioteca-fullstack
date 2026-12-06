@@ -44,6 +44,11 @@ export const bookFormSchema = z.object({
   title: z.string().trim().min(1, "Title is required.").max(120),
   author: z.string().trim().min(1, "Author is required.").max(120),
   genre: z.string().trim().min(1, "Genre is required.").max(60),
+  description: z
+    .string()
+    .trim()
+    .max(500, "Use at most 500 characters.")
+    .optional(),
   publishedYear: z
     .number({ error: "Enter a publication year." })
     .int("Use a whole year.")

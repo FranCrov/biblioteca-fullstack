@@ -4,10 +4,17 @@ import * as controller from "../controllers/books.controller.js";
 import { authMiddleware, requireRole } from "../middlewares/auth.middleware.js";
 import { validateBody, validateQuery } from "../middlewares/validate.js";
 import { createBookSchema, listBooksQuerySchema, updateBookSchema } from "../schemas/book.schema.js";
+import * as feedback from "../controllers/book-feedback.controller.js";
+import { commentSchema, ratingSchema, feedbackQuerySchema } from "../schemas/book-feedback.schema.js";
 
 export const booksRouter = Router();
 booksRouter.get("/", validateQuery(listBooksQuerySchema), controller.list);
 booksRouter.get("/admin", authMiddleware, requireRole("admin"), validateQuery(listBooksQuerySchema), controller.listAdmin);
+booksRouter.get("/genres", controller.genres);
+booksRouter.get("/:id/feedback", validateQuery(feedbackQuerySchema), feedback.get);
+booksRouter.post("/:id/comments", authMiddleware, validateBody(commentSchema), feedback.comment);
+booksRouter.get("/:id/rating", authMiddleware, feedback.myRating);
+booksRouter.put("/:id/rating", authMiddleware, validateBody(ratingSchema), feedback.rate);
 booksRouter.get("/:id", controller.get);
 booksRouter.post("/", authMiddleware, requireRole("admin"), validateBody(createBookSchema), controller.create);
 booksRouter.put("/:id", authMiddleware, requireRole("admin"), validateBody(updateBookSchema), controller.update);

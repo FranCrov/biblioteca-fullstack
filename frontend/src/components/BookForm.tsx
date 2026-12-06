@@ -17,6 +17,7 @@ function defaults(initial?: Book): BookFormValues {
     title: initial?.title ?? "",
     author: initial?.author ?? "",
     genre: initial?.genre ?? "",
+    description: initial?.description ?? "",
     publishedYear: initial?.publishedYear ?? new Date().getFullYear(),
     isbn: initial?.isbn ?? "",
     available: initial?.available ?? true,
@@ -30,6 +31,7 @@ export function BookForm({ initial, submitLabel, onSubmit, onCancel, coverSlot }
     control,
     handleSubmit,
     reset,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<BookFormValues>({
     resolver: zodResolver(bookFormSchema),
@@ -85,6 +87,21 @@ export function BookForm({ initial, submitLabel, onSubmit, onCancel, coverSlot }
         )}
       </div>
       <div className="grid gap-1">
+        <label htmlFor="book-description">Description (optional)</label>
+        <textarea
+          id="book-description"
+          className={field}
+          rows={4}
+          maxLength={500}
+          aria-describedby="description-count"
+          {...register("description")}
+        />
+        <p id="description-count" className="text-sm text-ink/60">
+          {watch("description")?.length ?? 0}/500 characters
+        </p>
+        {errors.description && <p role="alert">{errors.description.message}</p>}
+      </div>
+      <div className="grid gap-1">
         <label htmlFor="book-isbn">ISBN</label>
         <input
           id="book-isbn"
@@ -106,7 +123,9 @@ export function BookForm({ initial, submitLabel, onSubmit, onCancel, coverSlot }
               id="book-available"
               className={field}
               value={String(input.value)}
-              onChange={(event) => input.onChange(event.target.value === "true")}
+              onChange={(event) =>
+                input.onChange(event.target.value === "true")
+              }
             >
               <option value="true">Available to borrow</option>
               <option value="false">Unavailable to borrow</option>

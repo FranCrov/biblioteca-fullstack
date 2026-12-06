@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { Availability } from "../components/BookCard";
 import { BookCover } from "../components/BookCover";
 import { FavoriteButton } from "../components/FavoriteButton";
+import { BookFeedback } from "../components/BookFeedback";
 import { useGetBookByIdQuery } from "../store/api";
 
 export function BookDetail() {
@@ -30,6 +31,7 @@ export function BookDetail() {
           {book && (
             <>
               <p className="mt-3 text-xl text-ink/70">{book.author}</p>
+              {book.description && <p className="mt-6 whitespace-pre-wrap break-words leading-relaxed text-ink/80">{book.description}</p>}
               <dl className="mt-8 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-3 border-t border-ink/10 pt-6">
                 <dt className="text-ink/55">Genre</dt>
                 <dd>{book.genre}</dd>
@@ -48,6 +50,7 @@ export function BookDetail() {
         </div>
         {book && <BookCover book={book} />}
       </div>
+      {book && <BookFeedback key={book.id} bookId={book.id} />}
     </>
   );
 }

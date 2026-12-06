@@ -201,11 +201,19 @@ Select the outline heart in the upper-right corner of a catalog card or on a boo
 
 ## Catalog chat (STEP-20)
 
-Sign in as a reader or administrator, then select the reading robot in the bottom-right corner to open **Catalog chat** without leaving the page. Ask `¿Está disponible Ficciones?` to search the public catalog. Administrators can also request a new book or an archive. Review the exact book details and choose **Confirm** or **Cancel** within two minutes. The chat cannot permanently delete books.
+Sign in as a reader or administrator, then select the reading robot in the bottom-right corner to open **Catalog chat** without leaving the page. Ask `¿Está disponible Ficciones?` to search the public catalog. Administrators can request creation, archiving, editing, restoration, or an Internet cover. Review the exact book and proposed changes, then choose **Confirm** or **Cancel** within two minutes. Readers can only search; the chat cannot permanently delete books or post comments or ratings. The book detail's existing comment section remains available to signed-in users.
+
+Examples for administrators:
+
+- `Cambia la descripción de Ficciones a: Una colección de cuentos.`
+- `Restaura el libro archivado con ISBN 1234567890.`
+- `Busca una portada en Internet para el libro con ISBN 1234567890.`
+
+Cover search uses the selected book's ISBN and the [Open Library Covers API](https://openlibrary.org/dev/docs/api/covers), not arbitrary image URLs. The proposal displays a preview and source link before confirmation. The backend accepts only validated PNG/JPEG images up to 2 MiB, times out downloads after 10 seconds, and restricts redirects to cover IDs on the same provider. Images are not stored in MongoDB: confirmed covers use the existing cover-storage integration. If Open Library has no matching ISBN cover or is rate-limiting requests, keep the existing cover or use the manual image picker. The provider's public image is fetched again on confirmation; changed bytes require a new proposal. Ensure you have permission to use the chosen cover.
 
 - The backend needs Node.js 22 or newer and an optional server-only `GROQ_API_KEY` from a verified Groq Free account. Never put the key in the frontend or commit it. Without a key the chat returns `503`; the catalog remains available. The only configured model is `openai/gpt-oss-120b`; there is no paid fallback. Verify model availability and the account tier before enabling it.
 - Questions, up to four prior turns, and limited public catalog results go to Groq. Do not include personal data in chat. Applications that enable chat should use a single backend instance: proposals and usage counters are in memory and reset on restart. Each instance allows 3 questions per user per minute, 8 total per minute, 100 per UTC day, and 2 simultaneous generations. These are application limits, not billing guarantees; do not enable a paid Groq account for this demo.
-- If confirmation fails or the server restarts, check the catalog before requesting a new proposal. A consumed proposal cannot be retried. An archive is rejected if the book has changed since it was selected.
+- If confirmation fails or the server restarts, check the catalog before requesting a new proposal. A consumed proposal cannot be retried. Archive, edit, restore and cover changes are rejected if the selected book has changed. Restoring preserves loan availability; pending permanent deletions cannot be restored or assigned a new cover.
 
 ## Render deployment
 

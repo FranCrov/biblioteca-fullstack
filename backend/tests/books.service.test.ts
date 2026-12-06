@@ -13,7 +13,7 @@ const model = vi.hoisted(() => ({
 }));
 
 vi.mock("../src/models/Book.js", () => ({ Book: model }));
-const storage = vi.hoisted(() => ({ removeCover: vi.fn() }));
+const storage = vi.hoisted(() => ({ removeCover: vi.fn(), uploadCover: vi.fn() }));
 vi.mock("../src/lib/cover-storage.js", () => storage);
 
 import { ApiError } from "../src/lib/api-error.js";
@@ -26,6 +26,7 @@ import {
   listGenres,
   restoreBook,
   updateBook,
+  setBookCover,
 } from "../src/services/books.service.js";
 
 const book = { _id: "507f1f77bcf86cd799439011", title: "Dune" };
@@ -44,6 +45,43 @@ function createListQuery(result: unknown[]) {
 }
 
 describe("books service", () => {
+  it("applies guarded edits and restores only with the selected version", async () => {
+    const version = new Date("2026-01-01");
+    model.findOneAndUpdate.mockResolvedValue({ ...book, archivedAt: null, available: false });
+    await expect(updateBook(book._id, { description: "Synopsis" }, version)).resolves.toMatchObject({ available: false });
+    expect(model.findByIdAndUpdate).not.toHaveBeenCalled();
+    await expect(restoreBook(book._id, version)).resolves.toMatchObject({ available: false, archivedAt: null });
+    expect(model.findOneAndUpdate).toHaveBeenLastCalledWith(
+      { _id: book._id, archivedAt: { $type: "date" }, coverDeletionPending: { $ne: true }, updatedAt: version },
+      { $set: { archivedAt: null } }, { returnDocument: "after" },
+    );
+  });
+
+  it("cleans the newly uploaded cover if another edit wins the version race", async () => {
+    const version = new Date("2026-01-01");
+    model.findById.mockResolvedValue({ ...book, updatedAt: version });
+    storage.uploadCover.mockResolvedValue("https://covers.example/new.jpg");
+    storage.removeCover.mockResolvedValue(undefined);
+    model.findOneAndUpdate.mockResolvedValue(null);
+    const image = { bytes: Buffer.from("image"), contentType: "image/jpeg", extension: "jpg" } as const;
+    await expect(setBookCover(book._id, image, version)).rejects.toMatchObject({ status: 409 });
+    expect(model.findOneAndUpdate).toHaveBeenCalledWith(expect.objectContaining({ updatedAt: version }), expect.any(Object), { returnDocument: "after" });
+    expect(storage.removeCover).toHaveBeenCalledExactlyOnceWith("https://covers.example/new.jpg", book._id);
+  });
+  it("rejects stale agent edits/restores and stale covers before storage upload", async () => {
+    const version = new Date("2026-01-01");
+    model.findOneAndUpdate.mockResolvedValue(null);
+    await expect(updateBook(book._id, { title: "Edited" }, version)).rejects.toMatchObject({ status: 409 });
+    expect(model.findOneAndUpdate).toHaveBeenLastCalledWith(
+      { _id: book._id, archivedAt: null, updatedAt: version, coverDeletionPending: { $ne: true } },
+      { title: "Edited" }, { new: true, runValidators: true },
+    );
+    await expect(restoreBook(book._id, version)).rejects.toMatchObject({ status: 409 });
+    expect(model.findById).not.toHaveBeenCalled();
+    model.findById.mockResolvedValue({ ...book, updatedAt: new Date("2026-02-01") });
+    await expect(setBookCover(book._id, { bytes: Buffer.from("image"), contentType: "image/jpeg", extension: "jpg" }, version)).rejects.toMatchObject({ status: 409 });
+    expect(storage.uploadCover).not.toHaveBeenCalled();
+  });
   it("gets sorted distinct genres across all active books, not one result page", async () => {
     model.distinct.mockResolvedValue(["History", "Fiction"]);
     await expect(listGenres()).resolves.toEqual(["Fiction", "History"]);

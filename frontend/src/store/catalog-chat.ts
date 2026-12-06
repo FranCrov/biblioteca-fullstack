@@ -1,7 +1,7 @@
 import { libraryApi } from "./api";
 
 type Turn = { prompt: string; text: string };
-export type Proposal = { id: string; action: "create" | "archive"; details: Record<string, string | number | boolean> };
+export type Proposal = { id: string; action: "create" | "archive" | "edit" | "restore" | "cover"; details: Record<string, string | number | boolean> };
 
 export const { useAskCatalogMutation, useResolveCatalogProposalMutation } = libraryApi.injectEndpoints({
   endpoints: (build) => ({

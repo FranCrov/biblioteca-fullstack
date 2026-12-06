@@ -35,11 +35,12 @@ export async function listGenres(): Promise<string[]> {
 
 export async function listBooks(
   query: ListBooksQuery,
-  visibility: "active" | "all" = "active",
+  visibility: "active" | "all" | "archived" = "active",
   exactIsbn?: string,
 ): Promise<PaginatedResult<BookDocument>> {
   // Mongo also handles existing books that do not yet have an archive field.
-  const filter: Record<string, unknown> = visibility === "active" ? { archivedAt: null } : {};
+  const filter: Record<string, unknown> = visibility === "active" ? { archivedAt: null }
+    : visibility === "archived" ? { archivedAt: { $type: "date" }, coverDeletionPending: { $ne: true } } : {};
   if (exactIsbn) filter.isbn = exactIsbn;
 
   if (query.available !== undefined) filter.available = query.available;
@@ -76,6 +77,10 @@ export async function getBookById(id: string): Promise<BookDocument> {
   return book;
 }
 
+export function listArchivedBooks(query: ListBooksQuery, exactIsbn?: string) {
+  return listBooks(query, "archived", exactIsbn);
+}
+
 export async function createBook(
   input: CreateBookInput,
 ): Promise<BookDocument> {
@@ -89,9 +94,18 @@ export async function createBook(
 export async function updateBook(
   id: string,
   input: UpdateBookInput,
+  expectedUpdatedAt?: Date,
 ): Promise<BookDocument> {
   validateId(id);
   try {
+    if (expectedUpdatedAt) {
+      const updated = await Book.findOneAndUpdate(
+        { _id: id, archivedAt: null, updatedAt: expectedUpdatedAt, coverDeletionPending: { $ne: true } },
+        input, { new: true, runValidators: true },
+      );
+      if (!updated) throw new ApiError(409, "The book changed. Request a new proposal.");
+      return updated;
+    }
     const book = await Book.findByIdAndUpdate(id, input, {
       new: true,
       runValidators: true,
@@ -116,13 +130,14 @@ export async function archiveBook(id: string, expectedUpdatedAt?: Date): Promise
   return current;
 }
 
-export async function restoreBook(id: string): Promise<BookDocument> {
+export async function restoreBook(id: string, expectedUpdatedAt?: Date): Promise<BookDocument> {
   validateId(id);
   const book = await Book.findOneAndUpdate(
-    { _id: id, archivedAt: { $type: "date" }, coverDeletionPending: { $ne: true } },
+    { _id: id, archivedAt: { $type: "date" }, coverDeletionPending: { $ne: true }, ...(expectedUpdatedAt && { updatedAt: expectedUpdatedAt }) },
     { $set: { archivedAt: null } },
     { returnDocument: "after" },
-  ) ?? await Book.findById(id);
+  ) ?? (expectedUpdatedAt ? null : await Book.findById(id));
+  if (!book && expectedUpdatedAt) throw new ApiError(409, "The book changed. Request a new proposal.");
   if (!book) throw new ApiError(404, "Book not found");
   if (book.coverDeletionPending) throw new ApiError(409, "Permanent deletion is pending. Retry deletion instead.");
   return book;
@@ -133,10 +148,13 @@ async function cleanRetiredCover(id: string, coverUrl: string): Promise<void> {
   await Book.updateOne({ _id: id, retiredCoverUrl: coverUrl }, { $unset: { retiredCoverUrl: 1 } });
 }
 
-export async function setBookCover(id: string, image: CoverImage): Promise<BookDocument> {
+export async function setBookCover(id: string, image: CoverImage, expectedUpdatedAt?: Date): Promise<BookDocument> {
   validateId(id);
   const current = await Book.findById(id);
   if (!current) throw new ApiError(404, "Book not found");
+  if (expectedUpdatedAt && (current as BookDocument & { updatedAt?: Date }).updatedAt?.getTime() !== expectedUpdatedAt.getTime()) {
+    throw new ApiError(409, "The book changed. Request a new proposal.");
+  }
   if (current.archivedAt || current.coverDeletionPending) throw new ApiError(409, "Restore the book before uploading a cover.");
   const bookId = String(current._id);
   if (current.retiredCoverUrl) await cleanRetiredCover(bookId, current.retiredCoverUrl);
@@ -146,7 +164,7 @@ export async function setBookCover(id: string, image: CoverImage): Promise<BookD
   let updated;
   try {
     updated = await Book.findOneAndUpdate(
-      { _id: id, archivedAt: null, coverDeletionPending: { $ne: true }, coverUrl: current.coverUrl ?? null, retiredCoverUrl: null },
+      { _id: id, archivedAt: null, coverDeletionPending: { $ne: true }, coverUrl: current.coverUrl ?? null, retiredCoverUrl: null, ...(expectedUpdatedAt && { updatedAt: expectedUpdatedAt }) },
       { $set: patch },
       { returnDocument: "after" },
     );

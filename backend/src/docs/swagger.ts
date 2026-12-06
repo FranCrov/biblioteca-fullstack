@@ -413,7 +413,7 @@ export function buildSwaggerSpec(auth: AuthLike = { api: {} }): SwaggerSpec {
   paths["/api/v1/catalog-chat"] = {
     post: {
       summary: "Ask about the public catalog",
-      description: "Requires a Better Auth session cookie. Both roles can search. Administrators may receive a proposal; this endpoint never writes books.",
+      description: "Requires a Better Auth session cookie. Both roles can search active books. Administrators can search archived books for restoration and propose create, archive, edit, restore or Open Library ISBN cover replacement. Cover search downloads a bounded image for validation but never uploads it or changes books. No comment or rating tools are available.",
       operationId: "catalogChat",
       tags: ["Books"],
       parameters: [{ name: "question", in: "body", required: true, schema: {
@@ -431,7 +431,7 @@ export function buildSwaggerSpec(auth: AuthLike = { api: {} }): SwaggerSpec {
           type: "object", required: ["text"], properties: {
             text: { type: "string" },
             proposal: { type: "object", required: ["id", "action", "details"], properties: {
-              id: { type: "string", format: "uuid" }, action: { type: "string", enum: ["create", "archive"] }, details: { type: "object" },
+              id: { type: "string", format: "uuid" }, action: { type: "string", enum: ["create", "archive", "edit", "restore", "cover"] }, details: { type: "object", description: "Selected book fields; edits include Change <field>; covers include coverUrl and source for preview. Version and digest remain server-side." },
             } },
           },
         } },
@@ -446,7 +446,7 @@ export function buildSwaggerSpec(auth: AuthLike = { api: {} }): SwaggerSpec {
   paths["/api/v1/catalog-chat/proposals/{id}"] = {
     post: {
       summary: "Confirm or cancel a catalog proposal",
-      description: "Requires the originating administrator's current Better Auth session. A proposal expires after two minutes and is consumed once, even if a confirmed write fails.",
+      description: "Requires the originating administrator's current Better Auth session. Confirm or cancel create, archive, edit, restore or cover replacement. Proposals expire after two minutes and are consumed once, even if a confirmed write fails. Existing-book changes require the selected version. Cover confirmation downloads and validates the exact proposed image digest before using normal cover storage; no arbitrary URL input is accepted.",
       operationId: "resolveCatalogProposal",
       tags: ["Books"],
       parameters: [
@@ -463,6 +463,9 @@ export function buildSwaggerSpec(auth: AuthLike = { api: {} }): SwaggerSpec {
         "404": errorResponse("Proposal unavailable, expired, already consumed, or belongs to another user."),
         "409": errorResponse("The book changed or the ISBN already exists."),
         "413": errorResponse("Request body too large."),
+        "415": errorResponse("The cover provider did not return a supported image."),
+        "502": errorResponse("Unsupported cover-provider redirect."),
+        "503": errorResponse("The cover provider or storage is temporarily unavailable."),
       },
     },
   };

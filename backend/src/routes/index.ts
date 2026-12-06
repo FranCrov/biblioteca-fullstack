@@ -3,10 +3,10 @@ import { booksRouter } from "./books.routes.js";
 import { createCatalogChatRouter } from "./catalog-chat.routes.js";
 import { createCatalogAgent } from "../lib/catalog-agent.js";
 import { ApiError } from "../lib/api-error.js";
-import { listBooksQuerySchema } from "../schemas/book.schema.js";
-import { archiveBook, createBook, listBooks } from "../services/books.service.js";
+import { createCatalogSelection, applyCatalogAction } from "../lib/catalog-actions.js";
+import { findInternetCover } from "../lib/internet-cover.js";
 import { createCatalogQuota } from "../lib/catalog-quota.js";
-import { createProposalStore, type ArchiveTarget, type CatalogAction } from "../lib/catalog-proposals.js";
+import { createProposalStore, type CatalogAction } from "../lib/catalog-proposals.js";
 import { APICallError, type ModelMessage } from "ai";
 import { favoritesRouter } from "./favorites.routes.js";
 
@@ -20,23 +20,24 @@ const quota = createCatalogQuota();
 apiRouter.use("/catalog-chat", createCatalogChatRouter(async (prompt, history, actor) => {
   const key = process.env.GROQ_API_KEY?.trim();
   if (!key) throw new ApiError(503, "Catalog chat is unavailable.");
-  const matches = new Map<string, ArchiveTarget>();
+  const selection = createCatalogSelection();
   let staged: CatalogAction | undefined;
-  const agent = createCatalogAgent(key, async (search) => {
-    const isbn = /^(?:\d{10}|\d{13})$/.test(search) ? search : undefined;
-    const { data, meta } = await listBooks(listBooksQuerySchema.parse({ search: isbn ? undefined : search, limit: 5 }), "active", isbn);
-    const books = data.map(({ _id, title, author, available, isbn, updatedAt }) => {
-      const id = String(_id);
-      if (meta.total === 1 && updatedAt) matches.set(id, { id, title, author, isbn, updatedAt });
-      return { id, title, author, available, isbn };
-    });
-    return { total: meta.total, books };
-  }, actor.role === "admin" ? {
-    archiveTarget: (id) => matches.get(id),
-    stage: (action) => {
-      if (staged) return { proposed: false };
-      staged = action;
-      return { proposed: true };
+  let coverAttempted = false;
+  const stage = (action: CatalogAction) => {
+    if (staged) return { proposed: false };
+    staged = action;
+    return { proposed: true };
+  };
+  const agent = createCatalogAgent(key, (query) => selection.search(query), actor.role === "admin" ? {
+    archiveTarget: (id) => selection.target(id),
+    restoreTarget: (id) => selection.target(id, true),
+    searchArchived: (query) => selection.search(query, true),
+    stage,
+    findCover: async (book) => {
+      if (staged || coverAttempted) return { proposed: false };
+      coverAttempted = true;
+      const cover = await findInternetCover(book.isbn);
+      return stage({ action: "cover", book, cover });
     },
   } : undefined);
   const messages: ModelMessage[] = history.flatMap(({ prompt: question, text }) => [
@@ -57,6 +58,5 @@ apiRouter.use("/catalog-chat", createCatalogChatRouter(async (prompt, history, a
 }, async (actor, id, confirm) => {
   const proposal = proposals.consume(actor.id, id);
   if (!confirm) return;
-  if (proposal.action === "create") await createBook(proposal.book);
-  else await archiveBook(proposal.book.id, proposal.book.updatedAt);
+   await applyCatalogAction(proposal);
 }));

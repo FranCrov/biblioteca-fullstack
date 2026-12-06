@@ -11,6 +11,8 @@ it("documents catalog chat for both signed-in roles", () => {
     200: expect.any(Object), 400: expect.any(Object), 401: expect.any(Object),
     413: expect.any(Object), 503: expect.any(Object),
   });
+  const schema = buildSwaggerSpec().paths["/api/v1/catalog-chat"].post!.responses[200].schema!;
+  expect(schema.properties!.proposal.properties!.action.enum).toEqual(["create", "archive", "edit", "restore", "cover"]);
 });
 
 vi.mock("../src/middlewares/auth.middleware.js", () => ({

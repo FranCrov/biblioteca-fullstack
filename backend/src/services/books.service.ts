@@ -26,6 +26,13 @@ function translateDuplicateError(error: unknown): never {
   throw error;
 }
 
+export async function listGenres(): Promise<string[]> {
+  const genres = await Book.distinct("genre", { archivedAt: null });
+  return genres
+    .filter((genre): genre is string => typeof genre === "string" && genre.length > 0)
+    .sort((a, b) => a.localeCompare(b));
+}
+
 export async function listBooks(
   query: ListBooksQuery,
   visibility: "active" | "all" = "active",

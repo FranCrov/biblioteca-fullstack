@@ -4,6 +4,7 @@ export interface BookDocument extends Document {
   title: string;
   author: string;
   genre: string;
+  description?: string;
   publishedYear: number;
   isbn: string;
   available: boolean;
@@ -51,6 +52,7 @@ const bookSchema = new Schema<BookDocument>(
       unique: true,
     },
     available: { type: Boolean, default: true, required: true },
+    description: { type: String, trim: true, maxlength: 500 },
     archivedAt: { type: Date, default: null },
     coverUrl: { type: String },
     coverDeletionPending: { type: Boolean },

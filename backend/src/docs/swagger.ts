@@ -1,4 +1,5 @@
 import { addAuthPaths, authDefinitions, type AuthLike } from "./auth-swagger.js";
+import { addFeedbackPaths, feedbackDefinitions } from "./feedback-swagger.js";
 
 type HttpMethod = "get" | "post" | "put" | "patch" | "delete" | "options" | "head";
 
@@ -135,6 +136,7 @@ function definitions(): Record<string, Schema> {
         title: { type: "string", description: "1–120 characters." },
         author: { type: "string", description: "1–120 characters." },
         genre: { type: "string", description: "1–60 characters." },
+        description: { type: "string", maxLength: 500, description: "Optional plain-text synopsis. Send an empty string to clear it." },
         publishedYear: { type: "integer", minimum: 1450, maximum: new Date().getFullYear() + 1 },
         isbn: { type: "string", pattern: "^(\\d{10}|\\d{13})$", description: "10 or 13 digits; unique." },
         available: { type: "boolean", default: true, description: "Loan availability, independent of archiving." },
@@ -148,6 +150,7 @@ function definitions(): Record<string, Schema> {
         title: { type: "string" },
         author: { type: "string" },
         genre: { type: "string" },
+        description: { type: "string", maxLength: 500 },
         publishedYear: { type: "integer" },
         isbn: { type: "string" },
         available: { type: "boolean" },
@@ -160,6 +163,7 @@ function definitions(): Record<string, Schema> {
         title: { type: "string" },
         author: { type: "string" },
         genre: { type: "string" },
+        description: { type: "string", maxLength: 500, description: "Optional plain-text synopsis." },
         publishedYear: { type: "integer" },
         isbn: { type: "string" },
         available: { type: "boolean" },
@@ -378,6 +382,7 @@ function addBookPaths(paths: Record<string, PathItem>): void {
 export function buildSwaggerSpec(auth: AuthLike = { api: {} }): SwaggerSpec {
   const paths: Record<string, PathItem> = {};
   addBookPaths(paths);
+  addFeedbackPaths(paths);
   const favoriteSession = "Requires a Better Auth session cookie. Only the signed-in account's favorites are accessible.";
   paths["/api/v1/favorites"] = { get: {
     summary: "List favorite books", description: favoriteSession,
@@ -481,6 +486,6 @@ export function buildSwaggerSpec(auth: AuthLike = { api: {} }): SwaggerSpec {
       { name: "Health", description: "Backend liveness." },
     ],
     paths,
-    definitions: { ...definitions(), ...authDefinitions },
+    definitions: { ...definitions(), ...feedbackDefinitions, ...authDefinitions },
   };
 }

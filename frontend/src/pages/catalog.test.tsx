@@ -26,6 +26,7 @@ const book = {
   title: "One Good Book",
   author: "A. Reader",
   genre: "Fiction",
+  description: "A short synopsis of this book.",
   publishedYear: 2021,
   isbn: "1234567890",
   available: false,
@@ -45,6 +46,9 @@ function openCatalog(path: string, catalogEmpty = false, coverUrl?: string) {
     const url = api.getUri(config);
     calls.push(url);
     const response = { config, headers: {}, status: 200, statusText: "OK" };
+    if (config.url === "/books/genres") return { ...response, data: ["Fiction", "History"] };
+    if (config.url === "/books/sample/feedback") return { ...response, data: { comments: [], hasMore: false, average: 0, count: 0 } };
+    if (config.url === "/books/sample/rating") return { ...response, data: { rating: null } };
     if (config.url === "/favorites") return { ...response, data: saved.has(reader.id) ? [responseBook] : [] };
     if (config.url === "/favorites/sample") {
       if (config.method === "put") saved.add(reader.id);
@@ -108,7 +112,8 @@ test("guests can browse but must sign in to save", async () => {
   fireEvent.click(heart);
   expect(router.state.location.pathname).toBe("/login");
   expect(new URLSearchParams(router.state.location.search).get("returnTo")).toBe("/books/sample");
-  expect(calls).toEqual(["/api/v1/books/sample"]);
+  expect(calls).toContain("/api/v1/books/sample");
+  expect(calls.some((url) => url.includes("/favorites"))).toBe(false);
 });
 
 test("a reader can save a book, see it in Favorites, and remove it", async () => {
@@ -189,7 +194,7 @@ test("loads URL filters, sends searches and follows pagination without losing fi
   ).toBeDefined();
   expect(await screen.findByRole("link", { name: book.title })).toBeDefined();
   expect(screen.getByRole("article").textContent).toContain("Unavailable");
-  expect(calls[0]).toMatch(/search=first/);
+  expect(calls.some((url) => url.includes("search=first"))).toBe(true);
   fireEvent.change(screen.getByRole("searchbox", { name: "Search books" }), {
     target: { value: "next term" },
   });
@@ -210,7 +215,18 @@ test.each([
 ])("renders detail or 404 for %s", async (id, heading) => {
   const { calls } = openCatalog(`/books/${id}`);
   expect(await screen.findByRole("heading", { name: heading })).toBeDefined();
-  expect(calls).toEqual([`/api/v1/books/${id}`]);
+  expect(calls).toContain(`/api/v1/books/${id}`);
+  if (id === "sample") expect(screen.getByText(book.description)).toBeDefined();
+});
+
+test("selects any catalog genre and resets the page without losing other filters", async () => {
+  const { router, calls } = openCatalog("/catalog?search=book&available=true&page=2&limit=5");
+  await screen.findByRole("option", { name: "History" });
+  fireEvent.change(screen.getByRole("combobox", { name: "Genre" }), { target: { value: "History" } });
+  await waitFor(() => expect(calls.some((url) => url.includes("genre=History"))).toBe(true));
+  expect(Object.fromEntries(new URLSearchParams(router.state.location.search))).toEqual({ search: "book", available: "true", limit: "5", genre: "History" });
+  fireEvent.change(screen.getByRole("combobox", { name: "Genre" }), { target: { value: "" } });
+  expect(new URLSearchParams(router.state.location.search).has("genre")).toBe(false);
 });
 
 test("recovers from a filtered empty result and resets pagination", async () => {

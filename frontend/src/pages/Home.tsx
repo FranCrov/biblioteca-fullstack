@@ -3,7 +3,7 @@ import { BookCard } from "../components/BookCard";
 import { FavoriteButton } from "../components/FavoriteButton";
 import { useSession } from "../lib/auth-client";
 import { parseBookFilters, sortFields } from "../schemas/book.schema";
-import { useGetBooksQuery } from "../store/api";
+import { useGetBooksQuery, useGetGenresQuery } from "../store/api";
 import { isAdmin } from "../types/auth";
 
 const sortLabels = {
@@ -29,6 +29,12 @@ export function Home() {
     useGetBooksQuery(filters);
 
   const total = currentData?.meta.total;
+  const {
+    data: genres = [],
+    isError: genresError,
+    isFetching: genresLoading,
+    refetch: retryGenres,
+  } = useGetGenresQuery();
 
   function setFilter(name: string, value: string) {
     const next = new URLSearchParams(params);
@@ -82,13 +88,21 @@ export function Home() {
         </label>
         <label className="grid gap-1 text-sm font-medium">
           Genre
-          <input
+          <select
             className="field"
-            maxLength={60}
-            placeholder="Fiction, History…"
-            value={params.get("genre")?.slice(0, 60) ?? ""}
+            value={filters.genre ?? ""}
             onChange={(event) => setFilter("genre", event.target.value)}
-          />
+          >
+            <option value="">All genres</option>
+            {filters.genre && !genres.includes(filters.genre) && (
+              <option value={filters.genre}>{filters.genre}</option>
+            )}
+            {genres.map((genre) => (
+              <option key={genre} value={genre}>
+                {genre}
+              </option>
+            ))}
+          </select>
         </label>
         <label className="grid gap-1 text-sm font-medium">
           Availability
@@ -142,6 +156,19 @@ export function Home() {
           </select>
         </label>
       </form>
+      {genresLoading && <p role="status">Loading genres…</p>}
+      {genresError && (
+        <p role="alert">
+          Could not load genres.{" "}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => retryGenres()}
+          >
+            Retry genres
+          </button>
+        </p>
+      )}
 
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-ink/15 pb-3">
         <h2 className="font-display text-3xl text-accent">

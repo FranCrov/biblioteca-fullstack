@@ -2,7 +2,7 @@ import { createApi, type BaseQueryFn } from "@reduxjs/toolkit/query/react";
 import { isAxiosError, type AxiosRequestConfig } from "axios";
 import { api } from "../lib/api";
 import type { BookFilters } from "../schemas/book.schema";
-import type { Book, BookInput, BookList } from "../types/book";
+import type { Book, BookInput, BookList, BookComment, BookFeedback } from "../types/book";
 
 type ApiRequest = Pick<
   AxiosRequestConfig,
@@ -40,7 +40,7 @@ const axiosBaseQuery: BaseQueryFn<ApiRequest, unknown, ApiError> = async (
 export const libraryApi = createApi({
   reducerPath: "libraryApi",
   baseQuery: axiosBaseQuery,
-  tagTypes: ["Books", "Favorites"],
+  tagTypes: ["Books", "Favorites", "Feedback", "MyRating"],
   endpoints: () => ({}),
 });
 
@@ -62,6 +62,29 @@ export const { useGetFavoritesQuery, useSetFavoriteMutation } = libraryApi.injec
 
 export const booksApi = libraryApi.injectEndpoints({
   endpoints: (build) => ({
+    getGenres: build.query<string[], void>({
+      query: () => ({ url: "/books/genres" }),
+      providesTags: ["Books"],
+    }),
+    getFeedback: build.query<BookFeedback, { id: string; page: number }>({
+      query: ({ id, page }) => ({ url: `/books/${encodeURIComponent(id)}/feedback`, params: { page } }),
+      providesTags: (_result, _error, { id }) => [{ type: "Feedback", id }],
+    }),
+    getMyRating: build.query<{ rating: number | null }, { id: string; userId: string }>({
+      query: ({ id }) => ({ url: `/books/${encodeURIComponent(id)}/rating` }),
+      keepUnusedDataFor: 0,
+      providesTags: (_result, _error, { id, userId }) => [{ type: "MyRating", id: `${id}:${userId}` }],
+    }),
+    addComment: build.mutation<BookComment, { id: string; content: string }>({
+      query: ({ id, content }) => ({ url: `/books/${encodeURIComponent(id)}/comments`, method: "POST", data: { content } }),
+      invalidatesTags: (_result, error, { id }) => error ? [] : [{ type: "Feedback", id }],
+    }),
+    rateBook: build.mutation<{ rating: number }, { id: string; userId: string; rating: number }>({
+      query: ({ id, rating }) => ({ url: `/books/${encodeURIComponent(id)}/rating`, method: "PUT", data: { rating } }),
+      invalidatesTags: (_result, error, { id, userId }) => error ? [] : [
+        { type: "Feedback", id }, { type: "MyRating", id: `${id}:${userId}` },
+      ],
+    }),
     getBooks: build.query<BookList, BookFilters>({
       query: (params) => ({ url: "/books", params }),
       providesTags: ["Books"],
@@ -112,6 +135,11 @@ export const booksApi = libraryApi.injectEndpoints({
 });
 
 export const {
+  useGetGenresQuery,
+  useGetFeedbackQuery,
+  useGetMyRatingQuery,
+  useAddCommentMutation,
+  useRateBookMutation,
   useGetBooksQuery,
   useGetAdminBooksQuery,
   useGetBookByIdQuery,

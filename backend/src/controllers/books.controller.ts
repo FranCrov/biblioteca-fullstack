@@ -2,6 +2,10 @@ import type { RequestHandler } from "express";
 import * as books from "../services/books.service.js";
 import { readCoverImage } from "../lib/cover-image.js";
 
+export const genres: RequestHandler = async (_req, res) => {
+  res.json(await books.listGenres());
+};
+
 export const list: RequestHandler = async (_req, res) => {
   res.json(await books.listBooks(res.locals.validatedQuery));
 };
